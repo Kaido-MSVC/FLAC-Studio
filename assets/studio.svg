@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <title>FLAC Studio</title>
+  <rect x="9" y="9" width="238" height="238" rx="55" fill="#0B2333" stroke="#347185" stroke-width="6"/>
+  <path d="M49 75h-7v106h7M207 75h7v106h-7" fill="none" stroke="#A3DEE2" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M64 131h20l17-39 23 78 25-89 20 50h23" fill="none" stroke="#43E2C5" stroke-width="15" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

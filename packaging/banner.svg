@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="493" height="58" viewBox="0 0 493 58">
+  <title>FLAC Studio installer banner</title>
+  <rect width="493" height="58" fill="#FFFFFF"/>
+  <path d="M349 0h144v58H321z" fill="#E8F5F4"/>
+  <path d="M450 0h43v58h-72z" fill="#123549"/>
+  <path d="M326 44h27l7-8 6 13 8-16 6 11h34" fill="none" stroke="#87C8C2" stroke-width="1.5" stroke-linecap="round"/>
+</svg>

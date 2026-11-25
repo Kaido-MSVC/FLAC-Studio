@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="493" height="312" viewBox="0 0 493 312">
+  <title>FLAC Studio installer welcome and completion background</title>
+  <rect width="493" height="312" fill="#FFFFFF"/>
+  <path d="M0 0h166v312H0z" fill="#0B2333"/>
+  <path d="M0 202l166-61v78L0 282z" fill="#123549"/>
+  <path d="M0 270l166-62v104H0z" fill="#153E50"/>
+  <path d="M19 238h31l9-12 9 24 12-38 12 26h51" fill="none" stroke="#69BDB5" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M19 257h124" stroke="#347185"/>
+</svg>

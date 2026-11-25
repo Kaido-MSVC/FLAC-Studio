@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<WixLocalization xmlns="http://wixtoolset.org/schemas/v4/wxl" Culture="ja-jp" Codepage="932">
+    <String Id="StudioLanguage" Value="1041" />
+    <String Id="StudioDowngrade" Value="より新しいバージョンの FLAC Studio が既にインストールされています。" />
+    <String Id="StudioSameVersion" Value="同じバージョンの FLAC Studio が別のパッケージからインストールされています。先にそのパッケージをアンインストールしてください。" />
+    <String Id="WelcomeDlgDescription" Value="バージョン [ProductVersion]、発行元 [Manufacturer]。「次へ」をクリックして、ライセンスを確認し、インストール先を選択してください。" />
+    <String Id="LicenseAgreementDlgLicenseAcceptedCheckBox" Value="FLAC Studio の MIT ライセンスに同意します(&amp;A)" />
+    <String Id="StudioOptionsTitle" Value="インストール オプション" />
+    <String Id="StudioOptionsDescription" Value="このインストールのオプションを選択します。" />
+    <String Id="StudioDesktopShortcut" Value="デスクトップにショートカットを作成する (&amp;D)" />
+    <String Id="StudioLaunch" Value="FLAC Studio を起動する (&amp;L)" />
+</WixLocalization>

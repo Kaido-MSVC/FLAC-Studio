@@ -1,0 +1,7 @@
+<RCC>
+  <qresource prefix="/studio">
+    <file>studio-16.png</file>
+    <file>studio-32.png</file>
+    <file>studio-256.png</file>
+  </qresource>
+</RCC>

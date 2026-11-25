@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
+    <Package Name="FLAC Studio" Manufacturer="Kaido-MSVC" Version="$(var.StudioVersion)"
+             ProductCode="$(var.StudioProductCode)"
+             UpgradeCode="{B5EBE6E2-1E77-44DB-B028-08AF655BE457}" Scope="perMachine"
+             Language="!(loc.StudioLanguage)" InstallerVersion="500">
+        <MajorUpgrade DowngradeErrorMessage="!(loc.StudioDowngrade)" IgnoreLanguage="yes"
+                      Schedule="afterInstallInitialize" MigrateFeatures="no" />
+        <Upgrade Id="{B5EBE6E2-1E77-44DB-B028-08AF655BE457}">
+            <UpgradeVersion Minimum="$(var.StudioVersion)" Maximum="$(var.StudioVersion)"
+                            IncludeMinimum="yes" IncludeMaximum="yes" OnlyDetect="yes"
+                            Property="STUDIO_SAME_VERSION" />
+        </Upgrade>
+        <Launch Condition="Installed OR NOT STUDIO_SAME_VERSION" Message="!(loc.StudioSameVersion)" />
+        <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+        <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
+        <UIRef Id="StudioInstallerOptions" />
+        <WixVariable Id="WixUILicenseRtf" Value="$(var.StudioLicenseRtf)" />
+        <WixVariable Id="WixUIBannerBmp" Value="$(var.StudioBanner)" />
+        <WixVariable Id="WixUIDialogBmp" Value="$(var.StudioWelcome)" />
+        <Icon Id="StudioIcon.ico" SourceFile="$(var.StudioIcon)" />
+        <Property Id="ARPPRODUCTICON" Value="StudioIcon.ico" />
+        <Property Id="INSTALLFOLDER" Secure="yes" />
+        <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="!(loc.StudioLaunch)" />
+        <Property Id="WixUnelevatedShellExecTarget" Value="[#StudioExe]" />
+        <CustomAction Id="StudioLaunchApp" BinaryRef="Wix4UtilCA_X64" DllEntry="WixUnelevatedShellExec"
+                      Execute="immediate" Return="ignore" />
+        <Property Id="STUDIO_PREVIOUS_DIR" Secure="yes">
+            <!-- A file key path without a Signature row resolves to its containing directory. -->
+            <ComponentSearch Id="StudioPreviousDir" Guid="{3906E816-EF63-5CD2-AE33-BCE2F958D877}" Type="file" />
+        </Property>
+        <SetProperty Id="INSTALLFOLDER" Action="StudioRestoreInstallDirectory" Before="CostFinalize" Sequence="both"
+                     Value="[STUDIO_PREVIOUS_DIR]"
+                     Condition="NOT Installed AND WIX_UPGRADE_DETECTED AND STUDIO_PREVIOUS_DIR AND NOT INSTALLFOLDER" />
+        <SetProperty Id="ARPINSTALLLOCATION" After="CostFinalize" Sequence="execute"
+                     Value="[INSTALLFOLDER]" Condition="NOT (REMOVE~=&quot;ALL&quot;)" />
+        <Property Id="STUDIO_DESKTOP_SHORTCUT" Secure="yes" />
+        <Property Id="STUDIO_OLD_DESKTOP_SHORTCUT" Secure="yes">
+            <RegistrySearch Id="StudioDesktopPreference" Root="HKLM" Key="Software\Kaido-MSVC\FLAC Studio"
+                            Name="DesktopShortcut" Type="raw" Bitness="always64" />
+        </Property>
+        <SetProperty Id="STUDIO_DESKTOP_SHORTCUT" Action="StudioRestoreDesktopShortcut" Before="CostFinalize"
+                     Sequence="both" Value="[STUDIO_OLD_DESKTOP_SHORTCUT]"
+                     Condition="(Installed OR NOT STUDIO_DESKTOP_SHORTCUT) AND (STUDIO_OLD_DESKTOP_SHORTCUT = &quot;1&quot; OR STUDIO_OLD_DESKTOP_SHORTCUT = &quot;0&quot;)" />
+        <SetProperty Id="STUDIO_DESKTOP_SHORTCUT" Action="StudioDefaultDesktopShortcut" After="StudioRestoreDesktopShortcut"
+                     Sequence="both" Value="1" Condition="NOT STUDIO_DESKTOP_SHORTCUT" />
+        <StandardDirectory Id="ProgramFiles64Folder">
+            <Directory Id="INSTALLFOLDER" Name="FLAC Studio" />
+        </StandardDirectory>
+        <StandardDirectory Id="ProgramMenuFolder" />
+        <!-- DesktopFolder resolves to the shared desktop because this package is per-machine. -->
+        <StandardDirectory Id="TARGETDIR">
+            <Directory Id="StudioCommonDesktop" Name=".">
+                <Component Id="DesktopShortcutComponent" Guid="{FBA5736F-5BA0-4435-8ACF-BFA83281D0B2}" Bitness="always64">
+                    <Shortcut Id="LaunchFLACStudioDesktop" Name="FLAC Studio" Target="[INSTALLFOLDER]FLACStudio.exe"
+                              WorkingDirectory="INSTALLFOLDER" Icon="StudioIcon.ico" />
+                    <RegistryValue Root="HKMU" Key="Software\Kaido-MSVC\FLAC Studio" Name="DesktopShortcutInstalled"
+                                   Type="integer" Value="1" KeyPath="yes" />
+                </Component>
+            </Directory>
+        </StandardDirectory>
+        <SetDirectory Id="StudioCommonDesktop" Value="[DesktopFolder]" Condition="ALLUSERS = 1" />
+        <Feature Id="FLACStudio" Title="FLAC Studio">
+            <ComponentGroupRef Id="ApplicationFiles" />
+            <ComponentRef Id="DesktopPreference" />
+        </Feature>
+        <Feature Id="StudioDesktopShortcut" Title="!(loc.StudioDesktopShortcut)" Level="1" AllowAdvertise="no">
+            <Level Value="0" Condition="NOT Installed AND STUDIO_DESKTOP_SHORTCUT = &quot;0&quot;" />
+            <ComponentRef Id="DesktopShortcutComponent" />
+        </Feature>
+    </Package>
+    <Fragment>
+        <ComponentGroup Id="ApplicationFiles" Directory="INSTALLFOLDER">
+            <Component Id="MainApp" Guid="{3906E816-EF63-5CD2-AE33-BCE2F958D877}">
+                <File Id="StudioExe" Source="!(bindpath.studio)\FLACStudio.exe" KeyPath="yes">
+                    <Shortcut Id="LaunchFLACStudio" Directory="ProgramMenuFolder"
+                              Name="FLAC Studio" WorkingDirectory="INSTALLFOLDER" Advertise="yes" Icon="StudioIcon.ico" />
+                </File>
+            </Component>
+            <Component Id="DesktopPreference" Guid="{C012C285-9000-4F8E-AF84-7A2293AC7A82}" Bitness="always64">
+                <RegistryValue Root="HKLM" Key="Software\Kaido-MSVC\FLAC Studio" Name="DesktopShortcut"
+                               Type="string" Value="[STUDIO_DESKTOP_SHORTCUT]" KeyPath="yes" />
+            </Component>
+            <Files Include="!(bindpath.studio)\**">
+                <Exclude Files="!(bindpath.studio)\FLACStudio.exe" />
+            </Files>
+        </ComponentGroup>
+    </Fragment>
+    <Fragment>
+        <UI Id="StudioInstallerOptions">
+            <Dialog Id="StudioOptionsDlg" Width="370" Height="270" Title="[ProductName]">
+                <Control Id="Banner" Type="Bitmap" X="0" Y="0" Width="370" Height="44" TabSkip="yes"
+                         Text="WixUI_Bmp_Banner" />
+                <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
+                <Control Id="Title" Type="Text" X="15" Y="6" Width="300" Height="16" Transparent="yes"
+                         Text="{\WixUI_Font_Title}!(loc.StudioOptionsTitle)" />
+                <Control Id="Description" Type="Text" X="25" Y="23" Width="285" Height="17" Transparent="yes"
+                         Text="!(loc.StudioOptionsDescription)" />
+                <Control Id="DesktopShortcut" Type="CheckBox" X="25" Y="70" Width="315" Height="17"
+                         Property="StudioCreateDesktop" CheckBoxValue="1" Text="!(loc.StudioDesktopShortcut)" />
+                <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+                <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)">
+                    <Publish Property="STUDIO_DESKTOP_SHORTCUT" Value="1" Order="1" Condition="StudioCreateDesktop" />
+                    <Publish Property="STUDIO_DESKTOP_SHORTCUT" Value="0" Order="2" Condition="NOT StudioCreateDesktop" />
+                    <Publish Event="NewDialog" Value="InstallDirDlg" Order="3" />
+                </Control>
+                <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="!(loc.WixUINext)">
+                    <Publish Property="STUDIO_DESKTOP_SHORTCUT" Value="1" Order="1" Condition="StudioCreateDesktop" />
+                    <Publish Property="STUDIO_DESKTOP_SHORTCUT" Value="0" Order="2" Condition="NOT StudioCreateDesktop" />
+                    <Publish Event="NewDialog" Value="VerifyReadyDlg" Order="3" />
+                </Control>
+                <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.WixUICancel)">
+                    <Publish Event="SpawnDialog" Value="CancelDlg" />
+                </Control>
+            </Dialog>
+            <Publish Dialog="InstallDirDlg" Control="Next" Property="StudioCreateDesktop" Value="1"
+                     Order="5" Condition="NOT Installed AND STUDIO_DESKTOP_SHORTCUT = &quot;1&quot;" />
+            <Publish Dialog="InstallDirDlg" Control="Next" Property="StudioCreateDesktop"
+                     Order="6" Condition="NOT Installed AND STUDIO_DESKTOP_SHORTCUT = &quot;0&quot;" />
+            <Publish Dialog="InstallDirDlg" Control="Next" Event="NewDialog" Value="StudioOptionsDlg"
+                     Order="7" Condition="NOT Installed" />
+            <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="StudioOptionsDlg"
+                     Order="3" Condition="NOT Installed" />
+            <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="StudioLaunchApp"
+                     Order="1" Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = &quot;1&quot; AND NOT Installed AND UILevel = 5" />
+        </UI>
+    </Fragment>
+</Wix>

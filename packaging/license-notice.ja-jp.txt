@@ -1,0 +1,9 @@
+サードパーティーに関する通知
+
+Qt Base 6.12.1 は LGPL バージョン 3、libFLAC 1.5.0 は BSD 3-Clause License で提供されます。Qt Entry Point、Qt Base の翻訳データ、Qt に含まれるサードパーティーのコードには、それぞれのライセンスが適用されます。
+
+TagLib 2.3.2 には MPL 1.1、依存ライブラリの utfcpp 4.2.0 には Boost Software License 1.0 が適用されます。
+
+通知、ライセンス原文、コンポーネント一覧は、インストール先の THIRD_PARTY_NOTICES.md と licenses フォルダーにあります。Qt Base、Qt Translations、TagLib、utfcpp の対応するソースアーカイブは、この MSI と一緒に提供されます。公式の入手先は THIRD_PARTY_NOTICES.md に記載されています。
+
+チェックボックスは上記の FLAC Studio の MIT ライセンスへの同意を示します。サードパーティーのコンポーネントには、各ライセンスで付与された権利が引き続き適用されます。

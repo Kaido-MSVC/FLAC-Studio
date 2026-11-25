@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.png binary
+*.ico binary
+cmake/SourceRevision.txt export-subst
+licenses/** -text -whitespace
+packaging/MS-RL.txt -text -whitespace

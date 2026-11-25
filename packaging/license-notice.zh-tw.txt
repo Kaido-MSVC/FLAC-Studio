@@ -1,0 +1,9 @@
+第三方元件聲明
+
+Qt Base 6.12.1 採 LGPL 第 3 版。Qt Entry Point、Qt Base 翻譯檔及 Qt 內含的第三方程式碼各依其授權條款提供。libFLAC 1.5.0 採 BSD 3-Clause License。
+
+TagLib 2.3.2 採 MPL 1.1。其 utfcpp 4.2.0 依賴採 Boost Software License 1.0。
+
+安裝資料夾內的 THIRD_PARTY_NOTICES.md 與 licenses 資料夾收錄完整聲明、授權原文及元件清冊。Qt Base、Qt Translations、TagLib 及 utfcpp 的對應原始碼與本 MSI 一起提供。THIRD_PARTY_NOTICES.md 載有官方下載位置。
+
+核取方塊適用於上方 FLAC Studio 的 MIT 授權條款。各第三方元件均保有各自授權條款授予的權利。

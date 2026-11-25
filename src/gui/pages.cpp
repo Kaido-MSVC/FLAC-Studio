@@ -1,0 +1,421 @@
+#include "studio_window.hpp"
+#include "widgets.hpp"
+
+#include <QCheckBox>
+#include <QComboBox>
+#include <QDir>
+#include <QFileDialog>
+#include <QFormLayout>
+#include <QGridLayout>
+#include <QHeaderView>
+#include <QLineEdit>
+#include <QMenu>
+#include <QPlainTextEdit>
+#include <QPushButton>
+#include <QScrollArea>
+#include <QShortcut>
+#include <QStackedLayout>
+#include <QStyle>
+#include <QTableWidget>
+#include <algorithm>
+
+using namespace Qt::StringLiterals;
+using namespace studio;
+
+QWidget* StudioWindow::fileLine(QLineEdit*& edit, Text title, bool folder)
+{
+    auto* row = new QWidget;
+    auto* layout = new QHBoxLayout(row);
+    layout->setContentsMargins(0, 0, 0, 0);
+    edit = new QLineEdit;
+    bind([field = edit, title] { field->setAccessibleName(title.display()); });
+    edit->setClearButtonEnabled(true);
+    layout->addWidget(edit, 1);
+    auto* browse = action(folder ? uiText(QT_TR_NOOP("Choose folder…")) : uiText(QT_TR_NOOP("Browse…")), [this, field = edit, title, folder] {
+        const auto path = folder ? QFileDialog::getExistingDirectory(this, title.display(), field->text(), QFileDialog::ShowDirsOnly | QFileDialog::DontUseNativeDialog)
+            : QFileDialog::getOpenFileName(this, title.display(), field->text(), tr("Audio files (*.wav *.flac *.aif *.aiff *.aifc)") + u";;"_s +
+                  tr("All files (*)"), nullptr, QFileDialog::DontUseNativeDialog);
+        if (!path.isEmpty()) {
+            field->setText(QDir::toNativeSeparators(path));
+        }
+    });
+    browse->setIcon(style()->standardIcon(folder ? QStyle::SP_DirOpenIcon : QStyle::SP_DialogOpenButton));
+    layout->addWidget(browse);
+    locks_.push_back(edit);
+    return row;
+}
+
+QWidget* StudioWindow::batchPage()
+{
+    auto* page = new QWidget;
+    auto* layout = widgets::layout(page);
+    layout->setSpacing(8);
+    auto* toolbar = new QHBoxLayout;
+    auto* addFiles = action(uiText(QT_TR_NOOP("Add files…")), [this] {
+        addPaths(QFileDialog::getOpenFileNames(this, tr("Select audio files"), {}, tr("Audio files (*.wav *.flac *.aif *.aiff *.aifc)"), nullptr, QFileDialog::DontUseNativeDialog));
+    });
+    addFiles->setIcon(style()->standardIcon(QStyle::SP_FileIcon));
+    toolbar->addWidget(addFiles);
+    auto* addFolder = action(uiText(QT_TR_NOOP("Add folder…")), [this] {
+        const auto path = QFileDialog::getExistingDirectory(this, tr("Select a source folder"), {}, QFileDialog::ShowDirsOnly | QFileDialog::DontUseNativeDialog);
+        if (!path.isEmpty()) {
+            addPaths({path});
+        }
+    });
+    addFolder->setIcon(style()->standardIcon(QStyle::SP_DirIcon));
+    toolbar->addWidget(addFolder);
+    recursive_ = new QCheckBox;
+    bind([this] { recursive_->setText(tr("Include subfolders")); });
+    recursive_->setChecked(prefs_.value(u"recursive"_s, true).toBool());
+    toolbar->addWidget(recursive_);
+    locks_.push_back(recursive_);
+    toolbar->addStretch();
+    remove_ = action(uiText(QT_TR_NOOP("Remove selected")), [this] { removeRows(); });
+    toolbar->addWidget(remove_);
+    clear_ = action(uiText(QT_TR_NOOP("Clear queue")), [this] {
+        entries_.clear();
+        queue_->setRowCount(0);
+        resetProgress();
+        refreshQueue();
+    });
+    toolbar->addWidget(clear_);
+    auto* columns = new QPushButton;
+    auto* columnMenu = new QMenu(columns);
+    columns->setMenu(columnMenu);
+    bind([this, columns] { columns->setText(tr("Columns")); });
+    layout->addLayout(toolbar);
+
+    auto* tableArea = new QWidget;
+    auto* stack = new QStackedLayout(tableArea);
+    stack->setStackingMode(QStackedLayout::StackAll);
+    queue_ = new QTableWidget(0, columnCount);
+    bind([this] { queue_->setAccessibleName(tr("Conversion queue")); });
+    const std::array headers{QT_TR_NOOP("Source file"), QT_TR_NOOP("Status"), QT_TR_NOOP("Output path"),
+        QT_TR_NOOP("Format"), QT_TR_NOOP("Sample rate"), QT_TR_NOOP("Bit depth"), QT_TR_NOOP("Channels"),
+        QT_TR_NOOP("Duration"), QT_TR_NOOP("Source size"), QT_TR_NOOP("Output size"), QT_TR_NOOP("Size ratio")};
+    bind([this, headers] {
+        QStringList names;
+        for (const auto* header : headers) {
+            names.append(tr(header));
+        }
+        queue_->setHorizontalHeaderLabels(names);
+    });
+    auto* header = queue_->horizontalHeader();
+    header->setMinimumSectionSize(58);
+    header->setDefaultSectionSize(100);
+    header->setSortIndicator(sourceFile, Qt::AscendingOrder);
+    queue_->setColumnWidth(sourceFile, 270);
+    queue_->setColumnWidth(status, 115);
+    queue_->setColumnWidth(outputPath, 220);
+    for (const auto column : {outputPath, bits, channels, duration, inputSize}) {
+        queue_->setColumnHidden(column, true);
+    }
+    header->restoreState(prefs_.value(u"queue-header-v1"_s).toByteArray());
+    queue_->setColumnHidden(sourceFile, false);
+    for (int column = 1; column < columnCount; ++column) {
+        auto* item = columnMenu->addAction(QString{});
+        bind([this, item, source = headers[column]] { item->setText(tr(source)); });
+        item->setCheckable(true);
+        item->setChecked(!queue_->isColumnHidden(column));
+        connect(item, &QAction::toggled, this, [this, column](bool shown) {
+            queue_->setColumnHidden(column, !shown);
+        });
+    }
+    queue_->verticalHeader()->hide();
+    queue_->verticalHeader()->setDefaultSectionSize(29);
+    queue_->setTextElideMode(Qt::ElideMiddle);
+    queue_->setHorizontalScrollMode(QAbstractItemView::ScrollPerPixel);
+    queue_->setSelectionBehavior(QAbstractItemView::SelectRows);
+    queue_->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    queue_->setAlternatingRowColors(true);
+    queue_->setSortingEnabled(true);
+    connect(queue_, &QTableWidget::itemSelectionChanged, this, [this] { refreshQueue(); });
+    stack->addWidget(queue_);
+
+    emptyQueue_ = new QWidget;
+    emptyQueue_->setAttribute(Qt::WA_TransparentForMouseEvents);
+    auto* empty = new QVBoxLayout(emptyQueue_);
+    empty->setContentsMargins(12, 22, 12, 0);
+    empty->setSpacing(5);
+    empty->addStretch();
+    auto* glyph = new QLabel;
+    glyph->setAlignment(Qt::AlignCenter);
+    glyph->setPixmap(style()->standardIcon(QStyle::SP_FileIcon).pixmap({32, 32}, devicePixelRatioF()));
+    empty->addWidget(glyph);
+    auto* emptyTitle = label(uiText(QT_TR_NOOP("Drop audio files or folders here")), 13);
+    emptyTitle->setAlignment(Qt::AlignCenter);
+    emptyTitle->setWordWrap(false);
+    empty->addWidget(emptyTitle);
+    auto* supported = label(uiText(QT_TR_NOOP("Supported formats: WAV, FLAC, AIFF, AIFF-C")));
+    supported->setAlignment(Qt::AlignCenter);
+    supported->setWordWrap(false);
+    empty->addWidget(supported);
+    empty->addStretch();
+    stack->addWidget(emptyQueue_);
+    stack->setCurrentWidget(emptyQueue_);
+    layout->addWidget(tableArea, 1);
+
+    auto* stats = new QVBoxLayout;
+    stats->setSpacing(3);
+    queueInfo_ = widgets::label({});
+    capacity_ = widgets::label({});
+    bind([this] {
+        capacity_->setToolTip(tr("Size ratio is output file bytes divided by source file bytes for successful items. Sizes include the containers and metadata."));
+    });
+    stats->addWidget(queueInfo_);
+    stats->addWidget(capacity_);
+    auto* queueSummary = new QHBoxLayout;
+    queueSummary->addLayout(stats, 1);
+    queueSummary->addWidget(columns, 0, Qt::AlignTop);
+    layout->addLayout(queueSummary);
+
+    auto* form = new QFormLayout;
+    form->setRowWrapPolicy(QFormLayout::WrapLongRows);
+    formRow(form, uiText(QT_TR_NOOP("Output folder")), fileLine(outputDir_, uiText(QT_TR_NOOP("Output folder")), true));
+    outputDir_->setText(prefs_.value(u"output-dir"_s).toString());
+    auto* output = new QWidget;
+    auto* controls = new QHBoxLayout(output);
+    controls->setContentsMargins(0, 0, 0, 0);
+    outputFormat_ = new QComboBox;
+    bind([this] { outputFormat_->setAccessibleName(tr("Output format")); });
+    for (const auto type : {Format::flac, Format::wav, Format::aiff}) {
+        outputFormat_->addItem(formatName(type), int(type));
+    }
+    controls->addWidget(outputFormat_);
+    collision_ = new QComboBox;
+    bind([this] { collision_->setAccessibleName(tr("Name conflicts")); });
+    choices(collision_, {QT_TR_NOOP("Report a conflict"), QT_TR_NOOP("Add a numeric suffix")});
+    controls->addWidget(collision_);
+    preserveFolders_ = new QCheckBox;
+    bind([this] { preserveFolders_->setText(tr("Keep folder structure")); });
+    preserveFolders_->setChecked(prefs_.value(u"preserve-folders"_s, true).toBool());
+    controls->addWidget(preserveFolders_);
+    controls->addStretch();
+    locks_.push_back(outputFormat_);
+    locks_.push_back(collision_);
+    locks_.push_back(preserveFolders_);
+    formRow(form, uiText(QT_TR_NOOP("Output options")), output);
+    layout->addLayout(form);
+
+    auto* settings = new QHBoxLayout;
+    summary_ = widgets::label({});
+    settings->addWidget(summary_, 1);
+    editEncoder_ = new QPushButton;
+    bind([this] { editEncoder_->setText(tr("Edit encoder settings…")); });
+    connect(editEncoder_, &QPushButton::clicked, this, [this] { tabs_->setCurrentIndex(1); });
+    settings->addWidget(editEncoder_);
+    layout->addLayout(settings);
+
+    auto* bars = new QGridLayout;
+    bars->setVerticalSpacing(5);
+    fileProgress_ = widgets::progress({});
+    bind([this] { fileProgress_->setAccessibleName(tr("File progress")); });
+    queueProgress_ = widgets::progress({});
+    bind([this] { queueProgress_->setAccessibleName(tr("Overall progress")); });
+    currentFile_ = new QLabel;
+    currentFile_->setTextFormat(Qt::PlainText);
+    currentFile_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
+    timing_ = widgets::label({});
+    timing_->setWordWrap(false);
+    auto* fileCaption = label(uiText(QT_TR_NOOP("File progress")));
+    auto* queueCaption = label(uiText(QT_TR_NOOP("Overall progress")));
+    fileCaption->setWordWrap(false);
+    queueCaption->setWordWrap(false);
+    bars->addWidget(currentFile_, 0, 0, 1, 2);
+    bars->addWidget(fileCaption, 1, 0);
+    bars->addWidget(fileProgress_, 1, 1);
+    bars->addWidget(queueCaption, 2, 0);
+    bars->addWidget(queueProgress_, 2, 1);
+    bars->addWidget(timing_, 3, 0, 1, 2);
+    bars->setColumnStretch(1, 1);
+    layout->addLayout(bars);
+
+    auto* bottom = new QHBoxLayout;
+    retry_ = action(uiText(QT_TR_NOOP("Retry failed or canceled")), [this] { startBatch(true); });
+    retry_->setIcon(style()->standardIcon(QStyle::SP_DialogRetryButton));
+    bottom->addWidget(retry_);
+    bottom->addStretch();
+    start_ = action(uiText(QT_TR_NOOP("Start conversion")), [this] { startBatch(false); });
+    start_->setDefault(true);
+    start_->setIcon(style()->standardIcon(QStyle::SP_MediaPlay));
+    auto* removeShortcut = new QShortcut(QKeySequence(Qt::Key_Delete), queue_);
+    removeShortcut->setContext(Qt::WidgetWithChildrenShortcut);
+    connect(removeShortcut, &QShortcut::activated, remove_, &QPushButton::click);
+    bottom->addWidget(start_);
+    layout->addLayout(bottom);
+    return page;
+}
+
+QWidget* StudioWindow::encodePage()
+{
+    auto* page = new QWidget;
+    auto* layout = widgets::layout(page);
+    layout->addWidget(label(uiText(QT_TR_NOOP("FLAC encoder settings")), 15));
+    auto* buttons = new QHBoxLayout;
+    buttons->addWidget(action(uiText(QT_TR_NOOP("Reset defaults")), [this] { setEncoderOptions({}); }));
+    buttons->addWidget(action(uiText(QT_TR_NOOP("Maximum compression")), [this] { setEncoderOptions(maximumCompression()); }));
+    buttons->addWidget(action(uiText(QT_TR_NOOP("Compatibility mode")), [this] { setEncoderOptions({{u"subset"_s, true}}); }));
+    buttons->addStretch();
+    buttons->addWidget(action(uiText(QT_TR_NOOP("Load profile…")), [this] {
+        const auto path = QFileDialog::getOpenFileName(this, tr("Load encoder settings"), {}, u"JSON (*.json)"_s, nullptr, QFileDialog::DontUseNativeDialog);
+        if (!path.isEmpty()) {
+            startWork([this, path](std::stop_token stop) {
+                const Control control{stop, {}, {}};
+                control.check();
+                auto values = loadProfile(path).values;
+                control.check();
+                post([this, values = std::move(values)] {
+                    setEncoderOptions(values);
+                    notify(uiText(QT_TR_NOOP("Encoder settings loaded.")));
+                });
+            });
+        }
+    }));
+    buttons->addWidget(action(uiText(QT_TR_NOOP("Save profile as…")), [this] {
+        const auto path = QFileDialog::getSaveFileName(this, tr("Save encoder settings as"), {}, u"JSON (*.json)"_s,
+            nullptr, QFileDialog::DontConfirmOverwrite | QFileDialog::DontUseNativeDialog);
+        if (!path.isEmpty()) {
+            const auto options = encoderOptions();
+            startWork([this, path, options](std::stop_token stop) {
+                saveProfile(path, options, {stop, {}, {}});
+                post([this] { notify(uiText(QT_TR_NOOP("Encoder settings saved."))); });
+            });
+        }
+    }));
+    layout->addLayout(buttons);
+    auto* basic = new QFormLayout;
+    basic->setRowWrapPolicy(QFormLayout::WrapLongRows);
+    level_ = widgets::spin(0, 8, 5, {});
+    bind([this] { level_->setAccessibleName(tr("Official compression level")); });
+    locks_.push_back(level_);
+    formRow(basic, uiText(QT_TR_NOOP("Compression level (0–8)")), level_);
+    layout->addLayout(basic);
+
+    auto* scroll = new QScrollArea;
+    scroll->setWidgetResizable(true);
+    bind([this, scroll] { scroll->setAccessibleName(tr("Advanced encoder settings")); });
+    auto* fields = new QWidget;
+    auto* form = new QFormLayout(fields);
+    form->setRowWrapPolicy(QFormLayout::WrapLongRows);
+    form->setContentsMargins(12, 12, 16, 12);
+    form->setVerticalSpacing(12);
+    for (const auto& setting : encoderSettings()) {
+        if (QLatin1StringView(setting.key) == "level") {
+            continue;
+        }
+        const auto title = coreText(setting.title);
+        const auto detail = coreText(setting.help);
+        QWidget* widget{};
+        if (setting.type == SettingType::number) {
+            auto* input = widgets::spin(setting.min - 1, setting.max, setting.min - 1, {});
+            bind([this, input] { input->setSpecialValueText(tr("Use default")); });
+            widget = input;
+        } else if (setting.type == SettingType::boolean) {
+            auto* input = new QComboBox;
+            choices(input, {QT_TR_NOOP("Use default"), QT_TR_NOOP("On"), QT_TR_NOOP("Off")});
+            widget = input;
+        } else {
+            auto* input = new QLineEdit;
+            bind([this, input] { input->setPlaceholderText(tr("Leave blank to use the compression level setting")); });
+            input->setMaxLength(2048);
+            widget = input;
+        }
+        bind([widget, title, detail] {
+            widget->setAccessibleName(title.display());
+            widget->setToolTip(detail.display());
+        });
+        auto* field = new QWidget;
+        auto* stack = new QVBoxLayout(field);
+        stack->setContentsMargins(0, 0, 0, 0);
+        stack->setSpacing(4);
+        stack->addWidget(widget);
+        stack->addWidget(label(detail));
+        formRow(form, title, field);
+        settings_.push_back({setting, widget});
+        locks_.push_back(widget);
+    }
+    scroll->setWidget(fields);
+    layout->addWidget(scroll, 1);
+    return page;
+}
+
+QWidget* StudioWindow::verifyPage()
+{
+    auto* page = new QWidget;
+    auto* layout = widgets::layout(page);
+    layout->addWidget(label(uiText(QT_TR_NOOP("Audio integrity check")), 15));
+    auto* form = new QFormLayout;
+    form->setRowWrapPolicy(QFormLayout::WrapLongRows);
+    formRow(form, uiText(QT_TR_NOOP("Audio file")), fileLine(verifyInput_, uiText(QT_TR_NOOP("Choose audio to verify"))));
+    formRow(form, uiText(QT_TR_NOOP("Compare with (optional)")), fileLine(verifyOther_, uiText(QT_TR_NOOP("Choose audio to compare"))));
+    layout->addLayout(form);
+    auto* buttons = new QHBoxLayout;
+    buttons->addWidget(action(uiText(QT_TR_NOOP("Read audio information")), [this] { startVerify(true); }));
+    buttons->addWidget(action(uiText(QT_TR_NOOP("Start verification")), [this] { startVerify(false); }));
+    buttons->addStretch();
+    layout->addLayout(buttons);
+    verification_ = new QPlainTextEdit;
+    verification_->setReadOnly(true);
+    bind([this] { verification_->setAccessibleName(tr("Audio properties, metadata, and verification results")); });
+    bind([this] { verification_->setPlaceholderText(tr("Audio properties, metadata, and PCM verification results appear here.")); });
+    layout->addWidget(verification_, 1);
+    return page;
+}
+
+QWidget* StudioWindow::historyPage()
+{
+    auto* page = new QWidget;
+    auto* layout = widgets::layout(page);
+    auto* row = new QHBoxLayout;
+    row->addWidget(label(uiText(QT_TR_NOOP("Conversion history and errors")), 15));
+    row->addStretch();
+    export_ = action(uiText(QT_TR_NOOP("Export last batch as JSON…")), [this] { exportBatch(); });
+    row->addWidget(export_);
+    layout->addLayout(row);
+    history_ = new QPlainTextEdit;
+    history_->setReadOnly(true);
+    history_->setMaximumBlockCount(4000);
+    bind([this] { history_->setAccessibleName(tr("Activity log")); });
+    layout->addWidget(history_, 1);
+    return page;
+}
+
+QWidget* StudioWindow::preferencesPage()
+{
+    auto* page = new QWidget;
+    auto* layout = widgets::layout(page);
+    layout->addWidget(label(uiText(QT_TR_NOOP("Appearance and batch resources")), 15));
+    auto* form = new QFormLayout;
+    form->setRowWrapPolicy(QFormLayout::WrapLongRows);
+    language_ = new QComboBox;
+    language_->addItems({{}, u"繁體中文"_s, u"日本語"_s, u"English"_s});
+    bind([this] {
+        language_->setItemText(0, tr("System default"));
+        language_->setAccessibleName(tr("Language"));
+    });
+    language_->setCurrentIndex(int(parseLanguage(prefs_.value(u"language"_s).toString()).value_or(Language::system)));
+    connect(language_, &QComboBox::currentIndexChanged, this, &StudioWindow::setLanguage);
+    formRow(form, uiText(QT_TR_NOOP("Language")), language_);
+    auto* theme = new QComboBox;
+    bind([this, theme] { theme->setAccessibleName(tr("Color theme")); });
+    choices(theme, {QT_TR_NOOP("Follow Windows"), QT_TR_NOOP("Light"), QT_TR_NOOP("Dark")});
+    theme->setCurrentIndex(std::clamp(prefs_.value(u"theme"_s).toInt(), 0, 2));
+    setTheme(theme->currentIndex());
+    connect(theme, &QComboBox::currentIndexChanged, this, [this](int index) { setTheme(index); });
+    formRow(form, uiText(QT_TR_NOOP("Color theme")), theme);
+    files_ = widgets::spin(1, 64, prefs_.value(u"jobs"_s, 2).toInt(), {});
+    bind([this] { files_->setAccessibleName(tr("Maximum parallel files")); });
+    formRow(form, uiText(QT_TR_NOOP("Maximum parallel files")), files_);
+    cpu_ = widgets::spin(0, 256, prefs_.value(u"cpu"_s, 0).toInt(), {});
+    bind([this] { cpu_->setAccessibleName(tr("CPU thread limit")); });
+    bind([this] { cpu_->setSpecialValueText(tr("Automatic (%1)").arg(availableCpu())); });
+    formRow(form, uiText(QT_TR_NOOP("CPU thread limit")), cpu_);
+    memory_ = widgets::spin(16, 65536, prefs_.value(u"memory"_s, 1024).toInt(), {});
+    bind([this] { memory_->setAccessibleName(tr("Estimated memory budget")); });
+    memory_->setSuffix(u" MiB"_s);
+    formRow(form, uiText(QT_TR_NOOP("Estimated memory budget")), memory_);
+    layout->addLayout(form);
+    layout->addWidget(label(uiText(QT_TR_NOOP("The number of concurrent files depends on encoder threads per file and estimated buffer usage."))));
+    layout->addStretch();
+    return page;
+}

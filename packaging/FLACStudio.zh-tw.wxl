@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<WixLocalization xmlns="http://wixtoolset.org/schemas/v4/wxl" Culture="zh-tw" Codepage="950">
+    <String Id="StudioLanguage" Value="1028" />
+    <String Id="StudioDowngrade" Value="這部電腦已安裝較新的 FLAC Studio。" />
+    <String Id="StudioSameVersion" Value="這部電腦已安裝同版本的其他 FLAC Studio 套件。請先解除安裝舊套件，再執行本安裝程式。" />
+    <String Id="WelcomeDlgDescription" Value="版本 [ProductVersion]，發行者 [Manufacturer]。按「下一步」閱讀授權條款並選擇安裝資料夾。" />
+    <String Id="LicenseAgreementDlgLicenseAcceptedCheckBox" Value="我同意 FLAC Studio 的 MIT 授權條款(&amp;A)" />
+    <String Id="StudioOptionsTitle" Value="安裝選項" />
+    <String Id="StudioOptionsDescription" Value="選擇這次安裝的選用項目。" />
+    <String Id="StudioDesktopShortcut" Value="建立桌面捷徑 (&amp;D)" />
+    <String Id="StudioLaunch" Value="啟動 FLAC Studio (&amp;L)" />
+</WixLocalization>

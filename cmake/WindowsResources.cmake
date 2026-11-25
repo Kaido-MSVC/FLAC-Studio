@@ -1,0 +1,10 @@
+set(STUDIO_ICON "${PROJECT_SOURCE_DIR}/assets/studio.ico")
+
+function(studio_windows_resources target description)
+    set(STUDIO_EXE "${target}")
+    set(STUDIO_DESCRIPTION "${description}")
+    set(resource "${CMAKE_CURRENT_BINARY_DIR}/${target}.rc")
+    configure_file("${PROJECT_SOURCE_DIR}/assets/windows.rc.in" "${resource}" @ONLY)
+    set_source_files_properties("${resource}" PROPERTIES OBJECT_DEPENDS "${STUDIO_ICON}")
+    target_sources(${target} PRIVATE "${resource}")
+endfunction()

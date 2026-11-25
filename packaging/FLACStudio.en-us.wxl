@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<WixLocalization xmlns="http://wixtoolset.org/schemas/v4/wxl" Culture="en-us" Codepage="1252">
+    <String Id="StudioLanguage" Value="1033" />
+    <String Id="StudioDowngrade" Value="A newer version of FLAC Studio is already installed." />
+    <String Id="StudioSameVersion" Value="Another package of this FLAC Studio version is installed. Uninstall that package before installing this one." />
+    <String Id="WelcomeDlgDescription" Value="Version [ProductVersion] · Published by [Manufacturer]. Click Next to review the license and choose an installation folder." />
+    <String Id="LicenseAgreementDlgLicenseAcceptedCheckBox" Value="I accept the FLAC Studio MIT License (&amp;A)" />
+    <String Id="StudioOptionsTitle" Value="Installation options" />
+    <String Id="StudioOptionsDescription" Value="Choose optional items for this installation." />
+    <String Id="StudioDesktopShortcut" Value="Create a desktop shortcut (&amp;D)" />
+    <String Id="StudioLaunch" Value="Launch FLAC Studio (&amp;L)" />
+</WixLocalization>

@@ -1,0 +1,5 @@
+#pragma once
+
+#define STUDIO_GIT_COMMIT "@studio_source_revision@"
+#define STUDIO_CXX_STANDARD "@CMAKE_CXX_STANDARD@"
+#define STUDIO_COMPILER "@CMAKE_CXX_COMPILER_ID@ @CMAKE_CXX_COMPILER_VERSION@"

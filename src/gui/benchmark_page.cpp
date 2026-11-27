@@ -18,7 +18,6 @@ QWidget* StudioWindow::benchmarkPage()
 {
     auto* page = new QWidget;
     auto* layout = widgets::layout(page);
-    layout->addWidget(label(uiText(QT_TR_NOOP("Compression benchmark")), 15));
     auto* form = new QFormLayout;
     formRow(form, uiText(QT_TR_NOOP("Source file")), fileLine(benchmarkInput_, uiText(QT_TR_NOOP("Benchmark source"))));
     auto* container = new QWidget;
@@ -47,10 +46,19 @@ QWidget* StudioWindow::benchmarkPage()
     limitRow->setContentsMargins(0, 0, 0, 0);
     trialCount_ = widgets::spin(1, 64, 18, {});
     bind([this] { trialCount_->setAccessibleName(tr("Maximum trials")); });
-    bind([this] { trialCount_->setSuffix(tr(" trials")); });
     timeLimit_ = widgets::spin(1, 3600, 120, {});
     bind([this] { timeLimit_->setAccessibleName(tr("Time limit")); });
-    bind([this] { timeLimit_->setSuffix(tr(" seconds")); });
+    // 單位依數值套用單複數：取出 %n 譯文中數字以外的部分當作字尾。
+    const auto unit = [](QSpinBox* spin, const char* source) {
+        const auto apply = [spin, source] {
+            const auto value = spin->value();
+            spin->setSuffix(tr(source, nullptr, value).remove(QString::number(value)));
+        };
+        connect(spin, &QSpinBox::valueChanged, spin, apply);
+        return apply;
+    };
+    bind(unit(trialCount_, QT_TR_N_NOOP("%n trial(s)")));
+    bind(unit(timeLimit_, QT_TR_N_NOOP("%n second(s)")));
     limitRow->addWidget(trialCount_);
     limitRow->addWidget(timeLimit_);
     limitRow->addStretch();
@@ -152,7 +160,7 @@ void StudioWindow::startBenchmark()
             auto result = benchmark(input, candidates, trials, seconds, limits, control,
                 [this](std::size_t completed, std::size_t total) {
                     post([this, completed, total] {
-                        setBenchmarkStatus(uiText(QT_TR_NOOP("Tested %1 of %2 candidates.")).arg(completed).arg(total));
+                        setBenchmarkStatus(uiText(QT_TR_N_NOOP("Tested %1 of %n candidate(s)."), total).arg(completed));
                     });
                 });
             post([this, result = std::move(result)]() mutable { showBenchmark(std::move(result)); });
@@ -206,8 +214,8 @@ void StudioWindow::renderBenchmark(bool selectBest)
             benchmarkTable_->setItem(int(i), j, item);
         }
     }
-    auto summary = tr("Source: %1 bytes · %2 trials completed")
-        .arg(displayLocale.toString(result.inputBytes)).arg(result.trials.size());
+    auto summary = tr("Source: %1 bytes · %n trial(s) completed", nullptr, int(result.trials.size()))
+        .arg(displayLocale.toString(result.inputBytes));
     if (result.best) {
         const auto best = *result.best;
         if (selectBest) {

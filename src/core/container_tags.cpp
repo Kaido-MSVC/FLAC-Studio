@@ -82,6 +82,27 @@ std::optional<QString> nativeString(QByteArrayView bytes, bool wav, unsigned cod
     return result;
 }
 
+// 模擬 ANSI 標籤工具把 Unicode 寫進 RIFF INFO／AIFF 文字時的降級：拆出重音後只留 ASCII，
+// 其他字元（含補充平面字元）各換成一個 ?。只用於比對，不會寫入輸出。
+QString asciiDowngrade(QStringView value)
+{
+    const auto decomposed = value.toString().normalized(QString::NormalizationForm_D);
+    QString result;
+    result.reserve(decomposed.size());
+    for (qsizetype i = 0; i < decomposed.size(); ++i) {
+        const auto ch = decomposed.at(i);
+        if (ch.unicode() < 128) {
+            result += ch;
+        } else if (!ch.isMark()) {
+            result += u'?';
+            if (ch.isHighSurrogate() && i + 1 < decomposed.size() && decomposed.at(i + 1).isLowSurrogate()) {
+                ++i;
+            }
+        }
+    }
+    return result;
+}
+
 void appendChunk(QByteArray& output, QByteArrayView id, QByteArrayView data, bool wav)
 {
     output.append(id);
@@ -260,14 +281,17 @@ void ContainerTags::finish(Reader& reader, const Control& control)
 {
     QHash<QString, qsizetype> id3Values;
     QSet<QString> id3Keys;
+    QSet<QString> id3Downgraded;
     for (const auto& entry : tags_.text) {
         const auto split = entry.indexOf(u'=');
         const auto key = entry.first(split).toUpper();
         ++id3Values[key + QStringView(entry).sliced(split)];
         id3Keys.insert(key);
+        id3Downgraded.insert(key + u'=' + asciiDowngrade(QStringView(entry).sliced(split + 1)));
     }
     const bool wav = reader.info.format == Format::wav;
     bool conflict = false;
+    bool downgraded = false;
     for (const auto& entry : native_) {
         control.check();
         const auto value = nativeString(entry.bytes, wav, codePage_, csetInvalid_);
@@ -286,6 +310,9 @@ void ContainerTags::finish(Reader& reader, const Control& control)
             const auto mirror = id3Values.find(field);
             if (mirror != id3Values.end() && mirror.value()) {
                 --mirror.value();
+            } else if (mirror == id3Values.end() && id3Downgraded.contains(field)) {
+                // 原生值只是同欄位 ID3 值的 ASCII 降級版本，沒有額外資訊。
+                downgraded = true;
             } else {
                 if (tags_.text.size() == maxTagFields) {
                     tags_.omitted = true;
@@ -307,6 +334,10 @@ void ContainerTags::finish(Reader& reader, const Control& control)
     if (conflict) {
         reader.info.warnings.append(coreText(QT_TRANSLATE_NOOP("StudioCore",
             "ID3 and native text disagree. The differing native values were retained in separate tags.")));
+    }
+    if (downgraded) {
+        reader.info.warnings.append(coreText(QT_TRANSLATE_NOOP("StudioCore",
+            "Native text that is an ASCII-downgraded copy of ID3 was skipped.")));
     }
     if (tags_.text.size() > 128) {
         reader.info.warnings.append(coreText(QT_TRANSLATE_NOOP("StudioCore", "The metadata preview shows at most 128 text tags.")));

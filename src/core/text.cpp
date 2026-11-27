@@ -26,10 +26,14 @@ QString Text::format(bool stable) const
     if (!source) {
         return plain;
     }
-    auto pattern = stable ? legacyCatalog().translate(context, source)
-                          : QCoreApplication::translate(context, source);
+    auto pattern = stable ? legacyCatalog().translate(context, source, nullptr, count)
+                          : QCoreApplication::translate(context, source, nullptr, count);
     if (pattern.isNull()) {
         pattern = QString::fromUtf8(source);
+    }
+    if (count >= 0) {
+        // QCoreApplication::translate 已代入 %n；QTranslator 與原文後援則需自行代入。
+        pattern.replace(u"%n"_s, QString::number(count));
     }
     if (arguments.empty()) {
         return pattern;

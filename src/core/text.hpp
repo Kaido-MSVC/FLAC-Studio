@@ -15,6 +15,8 @@ struct Text {
     Text() = default;
     Text(QString literal) : plain(std::move(literal)) {}
     Text(const char* context, const char* source) : context(context), source(source) {}
+    // 複數形式：source 以 QT_TRANSLATE_N_NOOP 標記並含 %n，依 count 選擇翻譯的單複數形式。
+    Text(const char* context, const char* source, int count) : context(context), source(source), count(count) {}
 
     Text& arg(Text value) & { arguments.push_back(std::move(value)); return *this; }
     Text&& arg(Text value) && { arguments.push_back(std::move(value)); return std::move(*this); }
@@ -32,6 +34,7 @@ private:
     const char* context{};
     const char* source{};
     QString plain;
+    int count{-1};
     std::vector<Text> arguments;
 };
 

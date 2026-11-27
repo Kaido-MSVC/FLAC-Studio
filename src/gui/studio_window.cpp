@@ -1,7 +1,15 @@
 #include "studio_window.hpp"
 #include "widgets.hpp"
+#include "fluent.hpp"
 
+#include <QAction>
+#include <QApplication>
 #include <QCheckBox>
+#include <QKeySequence>
+#include <QMenu>
+#include <QMenuBar>
+#include <QStackedLayout>
+#include <QTabBar>
 #include <QCloseEvent>
 #include <QComboBox>
 #include <QDateTime>
@@ -75,24 +83,21 @@ StudioWindow::StudioWindow(Translators& translators, QSettings& prefs)
 
     auto* central = new QWidget;
     auto* layout = widgets::layout(central);
-    layout->setContentsMargins(20, 12, 20, 8);
-    auto* header = new QHBoxLayout;
-    header->addWidget(widgets::label(u"FLAC Studio"_s, 18));
-    header->addStretch();
+    layout->setContentsMargins(12, 6, 12, 4);
+    // 視窗標題列已有程式名稱與圖示，不再放大標題；取消鈕放在分頁列右側，所有分頁共用。
     stop_ = new QPushButton;
-    stop_->setIcon(style()->standardIcon(QStyle::SP_MediaStop));
+    stop_->setIcon(fluent::icon(fluent::glyph::stop, fluent::Tone::danger, style()->standardIcon(QStyle::SP_MediaStop)));
     bind([this] { stop_->setText(tr("Cancel current operation")); });
-    stop_->setMinimumHeight(30);
     connect(stop_, &QPushButton::clicked, this, [this] {
         if (worker_.request_stop()) {
             notify(uiText(QT_TR_NOOP("Cancellation requested.")));
         }
     });
     stop_->hide();
-    header->addWidget(stop_);
-    layout->addLayout(header);
 
     tabs_ = new QTabWidget;
+    tabs_->setDocumentMode(true);
+    tabs_->setCornerWidget(stop_, Qt::TopRightCorner);
     addTab(batchPage(), uiText(QT_TR_NOOP("Batch conversion")));
     addTab(encodePage(), uiText(QT_TR_NOOP("Encoder settings")));
     addTab(verifyPage(), uiText(QT_TR_NOOP("Audio verification")));
@@ -122,6 +127,11 @@ StudioWindow::StudioWindow(Translators& translators, QSettings& prefs)
     }
     layout->addWidget(tabs_, 1);
     setCentralWidget(central);
+    // Qt 內建 windows11 樣式的分頁是框線式，只替分頁列換成扁平底線樣式。
+    auto* tabStyle = new fluent::FlatTabStyle(QApplication::style()->name());
+    tabStyle->setParent(tabs_->tabBar());
+    tabs_->tabBar()->setStyle(tabStyle);
+    fileMenu();
     helpMenu();
     restoreGeometry(prefs_.value(u"window-geometry"_s).toByteArray());
     if (const auto* display = screen(); display && !isMaximized() && !isFullScreen()) {
@@ -148,9 +158,11 @@ StudioWindow::~StudioWindow()
     }
 }
 
-QPushButton* StudioWindow::action(Text title, std::function<void()> handler)
+QPushButton* StudioWindow::action(Text title, std::function<void()> handler, QPushButton* button)
 {
-    auto* button = new QPushButton;
+    if (!button) {
+        button = new QPushButton;
+    }
     bind([button, title] { button->setText(title.display()); });
     button->setMinimumHeight(30);
     connect(button, &QPushButton::clicked, this, [this, handler = std::move(handler)] {
@@ -247,10 +259,15 @@ void StudioWindow::refreshQueue()
     const auto failed = std::ranges::any_of(entries_, [](const Entry& entry) {
         return entry.state && entry.state != JobState::succeeded;
     });
-    emptyQueue_->setVisible(entries_.empty());
+    queueStack_->setCurrentWidget(entries_.empty() ? emptyQueue_ : static_cast<QWidget*>(queue_));
+    dropZone_->setEmpty(entries_.empty());
+    queueStats_->setVisible(!entries_.empty());
     refreshStats();
     start_->setEnabled(!working_ && pending > 0);
+    retry_->setVisible(failed);
     retry_->setEnabled(!working_ && failed);
+    addFilesAction_->setEnabled(!working_);
+    addFolderAction_->setEnabled(!working_);
     clear_->setEnabled(!working_ && !entries_.empty());
     remove_->setEnabled(!working_ && !queue_->selectionModel()->selectedRows().isEmpty());
     export_->setEnabled(!working_ && !lastBatch_.empty());
@@ -319,12 +336,12 @@ void StudioWindow::refreshStats()
         }
     }
     const auto active = activeFiles_.size();
-    queueInfo_->setText(tr("%1 files · %2 waiting · %3 active · %4 verified · %5 failed · %6 canceled")
-        .arg(entries_.size()).arg(pending - std::min(pending, active)).arg(active).arg(done).arg(failed).arg(canceled));
+    queueInfo_->setText(tr("%n file(s) · %1 waiting · %2 active · %3 verified · %4 failed · %5 canceled", nullptr,
+        int(entries_.size())).arg(pending - std::min(pending, active)).arg(active).arg(done).arg(failed).arg(canceled));
     const auto bytes = [this](qint64 size) { return locale().formattedDataSize(size, 1); };
     auto sizes = tr("Source total %1 · Verified output %2").arg(bytes(source), bytes(output));
     if (unknown) {
-        sizes += tr(" · %1 source sizes unknown").arg(unknown);
+        sizes += tr(" · %n source size(s) unknown", nullptr, int(unknown));
     }
     if (compared > 0) {
         sizes += output <= compared ? tr(" · Saved %1").arg(bytes(compared - output))
@@ -338,10 +355,11 @@ void StudioWindow::refreshSummary()
 {
     const auto target = runningFormat_.value_or(Format(outputFormat_->currentData().toInt()));
     const auto prefix = runningFormat_ ? tr("Running · ") : tr("Next batch · ");
-    summary_->setToolTip({});
+    // 主畫面只放一行摘要，完整設定放在工具提示。
     editEncoder_->setVisible(target == Format::flac);
     if (target != Format::flac) {
-        summary_->setText(prefix + formatName(target) + tr(" · PCM verification on"));
+        summary_->setText(formatName(target) + tr(" · PCM verification on"));
+        summary_->setToolTip(prefix + summary_->text());
         return;
     }
     try {
@@ -349,13 +367,16 @@ void StudioWindow::refreshSummary()
         const auto onOff = [this](bool enabled) { return enabled ? tr("On") : tr("Off"); };
         const auto level = options.number(u"level", 5);
         const bool custom = options.values.size() > 1;
-        summary_->setText(prefix + tr("FLAC · Level %1 · %2 · %3 encoder threads")
-            .arg(level).arg(custom ? tr("Custom") : tr("Basic")).arg(options.number(u"threads", 1)) + u'\n' +
+        const auto verify = onOff(options.boolean(u"verify", true));
+        summary_->setText(tr("FLAC · Level %1 · Verify %2").arg(level).arg(verify) +
+            (custom ? tr(" · Custom settings") : QString{}));
+        summary_->setToolTip(prefix + tr("FLAC · Level %1 · %2 · %n encoder thread(s)", nullptr, int(options.number(u"threads", 1)))
+            .arg(level).arg(custom ? tr("Custom") : tr("Basic")) + u'\n' +
             tr("Encoder Verify %1 · PCM verification on · Streamable Subset %2")
-            .arg(onOff(options.boolean(u"verify", true)), onOff(options.boolean(u"subset", true))));
+            .arg(verify, onOff(options.boolean(u"subset", true))));
     } catch (const Error& error) {
-        summary_->setText(prefix + tr("FLAC · Invalid encoder settings"));
-        summary_->setToolTip(error.message.display());
+        summary_->setText(tr("FLAC · Invalid encoder settings"));
+        summary_->setToolTip(prefix + summary_->text() + u'\n' + error.message.display());
         return;
     }
 }
@@ -392,14 +413,17 @@ void StudioWindow::refreshProgress()
     }
     queueProgress_->setValue(batchTotal_ ? int(100 * work / batchTotal_) : 0);
     const auto elapsed = runningFormat_ ? batchClock_.elapsed() : elapsedMs_;
-    auto remaining = tr("Unknown");
+    QString estimate;
     if (runningFormat_ && elapsed >= 2000 && batchFinished_ >= 2 && batchFinished_ < batchTotal_) {
-        remaining = clockText(qint64(double(elapsed) / 1000 * (batchTotal_ - batchFinished_) / batchFinished_));
+        estimate = clockText(qint64(double(elapsed) / 1000 * (batchTotal_ - batchFinished_) / batchFinished_));
     }
+    const auto remaining = estimate.isEmpty() ? tr("Unknown") : estimate;
     const auto speed = elapsed > 0 && processedAudioSeconds_ > 0 ?
-        tr("%1× audio").arg(locale().toString(1000 * processedAudioSeconds_ / elapsed, 'f', 1)) : tr("Unknown");
+        locale().toString(1000 * processedAudioSeconds_ / elapsed, 'f', 1) + u'×' : tr("Unknown");
     timing_->setText(tr("Elapsed %1 · Speed %2").arg(clockText(elapsed / 1000), speed) +
         (runningFormat_ ? tr(" · Remaining %1").arg(remaining) : QString{}));
+    // 尚未開始轉檔時收起進度區，把空間留給清單；批次結束後保留結果直到清單變動。
+    progressPanel_->setVisible(runningFormat_ || batchTotal_ > 0);
 }
 
 void StudioWindow::resetProgress()
@@ -424,6 +448,7 @@ void StudioWindow::addPaths(const QStringList& paths)
     const auto available = 20000 - entries_.size();
     startWork([this, paths, recurse, known = std::move(known), available](std::stop_token stop) mutable {
         std::vector<QueueSource> sources;
+        std::size_t duplicates = 0;
         const Control control{stop, {}, {}};
         for (const auto& path : paths) {
             control.check();
@@ -434,6 +459,7 @@ void StudioWindow::addPaths(const QStringList& paths)
                 control.check();
                 const auto key = source.path.toCaseFolded();
                 if (known.contains(key)) {
+                    ++duplicates;
                     continue;
                 }
                 if (sources.size() == available) {
@@ -458,11 +484,11 @@ void StudioWindow::addPaths(const QStringList& paths)
                 sources.push_back(std::move(item));
             }
         }
-        post([this, sources = std::move(sources)]() mutable { appendSources(std::move(sources)); });
+        post([this, sources = std::move(sources), duplicates]() mutable { appendSources(std::move(sources), duplicates); });
     });
 }
 
-void StudioWindow::appendSources(std::vector<QueueSource> sources)
+void StudioWindow::appendSources(std::vector<QueueSource> sources, std::size_t duplicates)
 {
     queue_->setUpdatesEnabled(false);
     queue_->setSortingEnabled(false);
@@ -488,7 +514,11 @@ void StudioWindow::appendSources(std::vector<QueueSource> sources)
     if (added) {
         resetProgress();
     }
-    notify(added ? uiText(QT_TR_NOOP("Audio files added: %1")).arg(added) : uiText(QT_TR_NOOP("No audio files to add.")));
+    if (duplicates) {
+        notify(uiText(QT_TR_N_NOOP("Added %n audio file(s) · Duplicates skipped: %1"), added).arg(duplicates));
+    } else {
+        notify(added ? uiText(QT_TR_N_NOOP("Added %n audio file(s)."), added) : uiText(QT_TR_NOOP("No audio files to add.")));
+    }
     if (entries_.size() == 20000) {
         notify(uiText(QT_TR_NOOP("The queue is limited to 20,000 files.")));
     }
@@ -510,6 +540,7 @@ void StudioWindow::removeRows()
     }
     if (!rows.empty()) {
         resetProgress();
+        notify(uiText(QT_TR_N_NOOP("Removed %n file(s) from the queue."), rows.size()));
     }
     refreshQueue();
 }
@@ -618,7 +649,7 @@ void StudioWindow::startBatch(bool retry)
             batchTimer_->start();
             refreshSummary();
             refreshProgress();
-            notify(uiText(QT_TR_NOOP("Starting %1 files with up to %2 in parallel.")).arg(rows.size()).arg(workerCount));
+            notify(uiText(QT_TR_N_NOOP("Starting %n file(s) with up to %1 in parallel."), rows.size()).arg(workerCount));
         });
         struct Update {
             std::chrono::steady_clock::time_point time{};
@@ -649,9 +680,9 @@ void StudioWindow::startBatch(bool retry)
                     activeFiles_[row] = progress;
                     if (phaseChanged) {
                         switch (progress.phase) {
-                        case Phase::converting: setRowStatus(entry, uiText(QT_TR_NOOP("Decoding and writing"))); break;
-                        case Phase::verifying: setRowStatus(entry, uiText(QT_TR_NOOP("Verifying"))); break;
-                        case Phase::committing: setRowStatus(entry, uiText(QT_TR_NOOP("Committing output"))); break;
+                        case Phase::converting: setRowStatus(entry, uiText(QT_TR_NOOP("Decoding and writing")), true); break;
+                        case Phase::verifying: setRowStatus(entry, uiText(QT_TR_NOOP("Verifying")), true); break;
+                        case Phase::committing: setRowStatus(entry, uiText(QT_TR_NOOP("Committing output")), true); break;
                         }
                         refreshProgress();
                     }
@@ -695,7 +726,7 @@ void StudioWindow::startBatch(bool retry)
             const auto count = std::ranges::count_if(results, [](const BatchResult& result) {
                 return result.state == JobState::succeeded;
             });
-            notify(uiText(QT_TR_NOOP("Batch finished. Files verified: %1 of %2.")).arg(count).arg(results.size()));
+            notify(uiText(QT_TR_N_NOOP("Batch finished. %1 of %n file(s) verified."), results.size()).arg(count));
             lastBatch_ = std::move(results);
         });
     });
@@ -742,9 +773,10 @@ void StudioWindow::startVerify(bool inspectOnly)
 
 void StudioWindow::renderInfo(const AudioInfo& info, const PcmReport* pcm, bool comparison)
 {
-    auto text = tr("%1 · %2 Hz · %3-bit · %4 channels\n%5 sample frames · %6 bytes · Channel mask 0x%7\n")
+    auto text = tr("%1 · %2 Hz · %3-bit · %n channel(s)\n%4 sample frames · %5 bytes · Channel mask 0x%6\n",
+                   nullptr, int(info.spec.channels))
         .arg(formatName(info.format))
-        .arg(info.spec.rate).arg(info.spec.bits).arg(info.spec.channels)
+        .arg(info.spec.rate).arg(info.spec.bits)
         .arg(info.frames).arg(info.fileBytes).arg(info.spec.channelMask, 0, 16);
     if (pcm) {
         text += comparison ? tr("\nSample-by-sample comparison passed\n") : tr("\nAudio decoding and integrity checks passed\n");
@@ -832,20 +864,57 @@ void StudioWindow::choices(QComboBox* combo, std::initializer_list<const char*> 
     });
 }
 
-void StudioWindow::setRowStatus(Entry& entry, Text value)
+void StudioWindow::setRowStatus(Entry& entry, Text value, bool active)
 {
+    using fluent::Tone;
+    namespace glyph = fluent::glyph;
+    // 圖示在繪製時才取色，主題切換後不需重新設定。
+    static const std::array icons{
+        fluent::icon(glyph::pending, Tone::muted),
+        fluent::icon(glyph::running, Tone::accent),
+        fluent::icon(glyph::done, Tone::success, QApplication::style()->standardIcon(QStyle::SP_DialogApplyButton)),
+        fluent::icon(glyph::failed, Tone::danger, QApplication::style()->standardIcon(QStyle::SP_MessageBoxCritical)),
+        fluent::icon(glyph::cancelled, Tone::muted, QApplication::style()->standardIcon(QStyle::SP_DialogCancelButton)),
+    };
     entry.status = std::move(value);
     entry.cells[status]->setText(entry.status.display());
     entry.cells[status]->setToolTip(entry.error.isEmpty() ? entry.status.display() : entry.error.display());
-    QIcon icon;
+    std::size_t icon = active ? 1 : 0;
     if (entry.state) {
         switch (*entry.state) {
-        case JobState::succeeded: icon = style()->standardIcon(QStyle::SP_DialogApplyButton); break;
-        case JobState::failed: icon = style()->standardIcon(QStyle::SP_MessageBoxCritical); break;
-        case JobState::cancelled: icon = style()->standardIcon(QStyle::SP_DialogCancelButton); break;
+        case JobState::succeeded: icon = 2; break;
+        case JobState::failed: icon = 3; break;
+        case JobState::cancelled: icon = 4; break;
         }
     }
-    entry.cells[status]->setIcon(icon);
+    entry.cells[status]->setIcon(icons[icon]);
+}
+
+void StudioWindow::fileMenu()
+{
+    auto* file = menuBar()->addMenu(QString{});
+    const auto open = [this](QPushButton* button) {
+        return [this, button] {
+            if (button->isEnabled()) {
+                tabs_->setCurrentIndex(0);
+                button->click();
+            }
+        };
+    };
+    addFilesAction_ = file->addAction(QString{}, this, open(addFiles_));
+    addFilesAction_->setIcon(addFiles_->icon());
+    addFilesAction_->setShortcut(QKeySequence::Open);
+    addFolderAction_ = file->addAction(QString{}, this, open(addFolder_));
+    addFolderAction_->setIcon(addFolder_->icon());
+    addFolderAction_->setShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_O));
+    file->addSeparator();
+    auto* quit = file->addAction(QString{}, this, &QWidget::close);
+    bind([this, file, quit] {
+        file->setTitle(tr("&File"));
+        addFilesAction_->setText(tr("Add &files…"));
+        addFolderAction_->setText(tr("Add f&older…"));
+        quit->setText(tr("E&xit"));
+    });
 }
 
 void StudioWindow::setVerificationStatus(Text status)
@@ -945,11 +1014,20 @@ void StudioWindow::dragEnterEvent(QDragEnterEvent* event)
     if (!working_ && event->possibleActions().testFlag(Qt::CopyAction) && event->mimeData()->hasUrls()) {
         event->setDropAction(Qt::CopyAction);
         event->accept();
+        tabs_->setCurrentIndex(0);
+        dropZone_->setActive(true);
     }
+}
+
+void StudioWindow::dragLeaveEvent(QDragLeaveEvent* event)
+{
+    dropZone_->setActive(false);
+    QMainWindow::dragLeaveEvent(event);
 }
 
 void StudioWindow::dropEvent(QDropEvent* event)
 {
+    dropZone_->setActive(false);
     if (working_ || !event->possibleActions().testFlag(Qt::CopyAction)) {
         return;
     }

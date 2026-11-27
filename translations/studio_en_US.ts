@@ -18,30 +18,41 @@
 </translation>
     </message>
     <message>
-        <source>%1 · %2 Hz · %3-bit · %4 channels · %5 sample frames
-File size %6 bytes, channel mask 0x%7
-</source>
-        <translation>%1 · %2 Hz · %3-bit · %4 channels · %5 sample frames
-File size %6 bytes, channel mask 0x%7
-</translation>
-    </message>
-    <message>
-        <source>%1 Hz · %2-bit · %3 channels · %4 sample frames
-PCM MD5  %5
-PCM SHA-256  %6
-</source>
-        <translation>%1 Hz · %2-bit · %3 channels · %4 sample frames
-PCM MD5  %5
-PCM SHA-256  %6
-</translation>
-    </message>
-    <message>
         <source>&lt;command&gt; [files…]</source>
         <translation>&lt;command&gt; [files…]</translation>
     </message>
     <message>
         <source>A batch supports up to 20,000 files.</source>
         <translation>A batch supports up to 20,000 files.</translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 Hz · %2-bit · %n channel(s) · %3 sample frames
+PCM MD5  %4
+PCM SHA-256  %5
+</source>
+        <translation>
+            <numerusform>%1 Hz · %2-bit · %n channel · %3 sample frames
+PCM MD5  %4
+PCM SHA-256  %5
+</numerusform>
+            <numerusform>%1 Hz · %2-bit · %n channels · %3 sample frames
+PCM MD5  %4
+PCM SHA-256  %5
+</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 · %2 Hz · %3-bit · %n channel(s) · %4 sample frames
+File size %5 bytes, channel mask 0x%6
+</source>
+        <translation>
+            <numerusform>%1 · %2 Hz · %3-bit · %n channel · %4 sample frames
+File size %5 bytes, channel mask 0x%6
+</numerusform>
+            <numerusform>%1 · %2 Hz · %3-bit · %n channels · %4 sample frames
+File size %5 bytes, channel mask 0x%6
+</numerusform>
+        </translation>
     </message>
     <message>
         <source>--format requires flac, wav, or aiff.</source>
@@ -243,14 +254,6 @@ PCM SHA-256  %6
 <context>
     <name>StudioCore</name>
     <message>
-        <source>Some pictures exceed the FLAC picture block limit and were omitted.</source>
-        <translation>Some pictures exceed the FLAC picture block limit and were omitted.</translation>
-    </message>
-    <message>
-        <source>Some text tags exceed the FLAC comment block limit and were omitted.</source>
-        <translation>Some text tags exceed the FLAC comment block limit and were omitted.</translation>
-    </message>
-    <message>
         <source>FLAC comments or pictures are malformed or exceed the metadata limits.</source>
         <translation>FLAC comments or pictures are malformed or exceed the metadata limits.</translation>
     </message>
@@ -261,6 +264,10 @@ PCM SHA-256  %6
     <message>
         <source>ID3 and native text disagree. The differing native values were retained in separate tags.</source>
         <translation>ID3 and native text disagree. The differing native values were retained in separate tags.</translation>
+    </message>
+    <message>
+        <source>Native text that is an ASCII-downgraded copy of ID3 was skipped.</source>
+        <translation>Native text that is an ASCII-downgraded copy of ID3 was skipped.</translation>
     </message>
     <message>
         <source>The metadata preview shows at most 128 text tags.</source>
@@ -331,16 +338,16 @@ PCM SHA-256  %6
         <translation>A FLAC metadata block is incomplete or duplicated.</translation>
     </message>
     <message>
-        <source>Some FLAC blocks or tags have no portable mapping in this output and will not be retained.</source>
-        <translation>Some FLAC blocks or tags have no portable mapping in this output and will not be retained.</translation>
-    </message>
-    <message>
-        <source>Some text tags could not be represented in the destination container.</source>
-        <translation>Some text tags could not be represented in the destination container.</translation>
-    </message>
-    <message>
         <source>A source seek point beyond the end of the audio was skipped.</source>
         <translation>A source seek point beyond the end of the audio was skipped.</translation>
+    </message>
+    <message>
+        <source>Some text tags exceed the FLAC comment block limit and were omitted.</source>
+        <translation>Some text tags exceed the FLAC comment block limit and were omitted.</translation>
+    </message>
+    <message>
+        <source>Some pictures exceed the FLAC picture block limit and were omitted.</source>
+        <translation>Some pictures exceed the FLAC picture block limit and were omitted.</translation>
     </message>
     <message>
         <source>A WAV chunk extends past the end of the file.</source>
@@ -941,17 +948,37 @@ PCM SHA-256  %6
         <source> · Smallest: %1 bytes (%2)</source>
         <translation> · Smallest: %1 bytes (%2)</translation>
     </message>
+    <message numerus="yes">
+        <source>%n trial(s)</source>
+        <translation>
+            <numerusform>%n trial</numerusform>
+            <numerusform>%n trials</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n second(s)</source>
+        <translation>
+            <numerusform>%n second</numerusform>
+            <numerusform>%n seconds</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Tested %1 of %n candidate(s).</source>
+        <translation>
+            <numerusform>Tested %1 of %n candidate.</numerusform>
+            <numerusform>Tested %1 of %n candidates.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Source: %1 bytes · %n trial(s) completed</source>
+        <translation>
+            <numerusform>Source: %1 bytes · %n trial completed</numerusform>
+            <numerusform>Source: %1 bytes · %n trials completed</numerusform>
+        </translation>
+    </message>
     <message>
         <source> · Time limit reached</source>
         <translation> · Time limit reached</translation>
-    </message>
-    <message>
-        <source> seconds</source>
-        <translation> seconds</translation>
-    </message>
-    <message>
-        <source> trials</source>
-        <translation> trials</translation>
     </message>
     <message>
         <source>
@@ -994,16 +1021,8 @@ Sample-by-sample comparison passed
         <translation>%1%</translation>
     </message>
     <message>
-        <source>%1 files · %2 waiting · %3 active · %4 verified · %5 failed · %6 canceled</source>
-        <translation>%1 files · %2 waiting · %3 active · %4 verified · %5 failed · %6 canceled</translation>
-    </message>
-    <message>
         <source>Source total %1 · Verified output %2</source>
         <translation>Source total %1 · Verified output %2</translation>
-    </message>
-    <message>
-        <source> · %1 source sizes unknown</source>
-        <translation> · %1 source sizes unknown</translation>
     </message>
     <message>
         <source> · Saved %1</source>
@@ -1030,8 +1049,12 @@ Sample-by-sample comparison passed
         <translation> · PCM verification on</translation>
     </message>
     <message>
-        <source>FLAC · Level %1 · %2 · %3 encoder threads</source>
-        <translation>FLAC · Level %1 · %2 · %3 encoder threads</translation>
+        <source>FLAC · Level %1 · Verify %2</source>
+        <translation>FLAC · Level %1 · Verify %2</translation>
+    </message>
+    <message>
+        <source> · Custom settings</source>
+        <translation> · Custom settings</translation>
     </message>
     <message>
         <source>Custom</source>
@@ -1062,10 +1085,6 @@ Sample-by-sample comparison passed
         <translation>%1 · %2 · %3 active</translation>
     </message>
     <message>
-        <source>%1× audio</source>
-        <translation>%1× audio</translation>
-    </message>
-    <message>
         <source>Elapsed %1 · Speed %2</source>
         <translation>Elapsed %1 · Speed %2</translation>
     </message>
@@ -1073,25 +1092,74 @@ Sample-by-sample comparison passed
         <source> · Remaining %1</source>
         <translation> · Remaining %1</translation>
     </message>
+    <message numerus="yes">
+        <source>Added %n audio file(s) · Duplicates skipped: %1</source>
+        <translation>
+            <numerusform>Added %n audio file · Duplicates skipped: %1</numerusform>
+            <numerusform>Added %n audio files · Duplicates skipped: %1</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Added %n audio file(s).</source>
+        <translation>
+            <numerusform>Added %n audio file.</numerusform>
+            <numerusform>Added %n audio files.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Removed %n file(s) from the queue.</source>
+        <translation>
+            <numerusform>Removed %n file from the queue.</numerusform>
+            <numerusform>Removed %n files from the queue.</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Starting %n file(s) with up to %1 in parallel.</source>
+        <translation>
+            <numerusform>Starting %n file with up to %1 in parallel.</numerusform>
+            <numerusform>Starting %n files with up to %1 in parallel.</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Decoding and writing</source>
-        <translation>Decoding and writing</translation>
+        <translation>Converting</translation>
     </message>
     <message>
         <source>Committing output</source>
-        <translation>Committing output</translation>
+        <translation>Saving output</translation>
     </message>
     <message>
         <source>%1  %2</source>
         <translation>%1  %2</translation>
     </message>
-    <message>
-        <source>%1 · %2 Hz · %3-bit · %4 channels
-%5 sample frames · %6 bytes · Channel mask 0x%7
+    <message numerus="yes">
+        <source>%1 · %2 Hz · %3-bit · %n channel(s)
+%4 sample frames · %5 bytes · Channel mask 0x%6
 </source>
-        <translation>%1 · %2 Hz · %3-bit · %4 channels
-%5 sample frames · %6 bytes · Channel mask 0x%7
-</translation>
+        <translation>
+            <numerusform>%1 · %2 Hz · %3-bit · %n channel
+%4 sample frames · %5 bytes · Channel mask 0x%6
+</numerusform>
+            <numerusform>%1 · %2 Hz · %3-bit · %n channels
+%4 sample frames · %5 bytes · Channel mask 0x%6
+</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>&amp;File</source>
+        <translation>&amp;File</translation>
+    </message>
+    <message>
+        <source>Add &amp;files…</source>
+        <translation>Add &amp;files…</translation>
+    </message>
+    <message>
+        <source>Add f&amp;older…</source>
+        <translation>Add f&amp;older…</translation>
+    </message>
+    <message>
+        <source>E&amp;xit</source>
+        <translation>E&amp;xit</translation>
     </message>
     <message>
         <source>A batch supports up to 20,000 files.</source>
@@ -1158,12 +1226,12 @@ Sample-by-sample comparison passed
         <translation>Size ratio</translation>
     </message>
     <message>
-        <source>Drop audio files or folders here</source>
-        <translation>Drop audio files or folders here</translation>
-    </message>
-    <message>
         <source>Size ratio is output file bytes divided by source file bytes for successful items. Sizes include the containers and metadata.</source>
         <translation>Size ratio is output file bytes divided by source file bytes for successful items. Sizes include the containers and metadata.</translation>
+    </message>
+    <message>
+        <source>Required: converted files are saved in this folder</source>
+        <translation>Required: converted files are saved in this folder</translation>
     </message>
     <message>
         <source>Edit encoder settings…</source>
@@ -1178,10 +1246,6 @@ Sample-by-sample comparison passed
         <translation>Audio properties, metadata, and PCM verification results appear here.</translation>
     </message>
     <message>
-        <source>Appearance and batch resources</source>
-        <translation>Appearance and batch resources</translation>
-    </message>
-    <message>
         <source>Apply selected settings</source>
         <translation>Apply selected settings</translation>
     </message>
@@ -1190,16 +1254,8 @@ Sample-by-sample comparison passed
         <translation>Audio file</translation>
     </message>
     <message>
-        <source>Audio files added: %1</source>
-        <translation>Audio files added: %1</translation>
-    </message>
-    <message>
         <source>Audio information loaded.</source>
         <translation>Audio information loaded.</translation>
-    </message>
-    <message>
-        <source>Audio integrity check</source>
-        <translation>Audio integrity check</translation>
     </message>
     <message>
         <source>Audio properties, metadata, and verification results</source>
@@ -1220,10 +1276,6 @@ Sample-by-sample comparison passed
     <message>
         <source>Batch conversion</source>
         <translation>Batch conversion</translation>
-    </message>
-    <message>
-        <source>Batch finished. Files verified: %1 of %2.</source>
-        <translation>Batch finished. Files verified: %1 of %2.</translation>
     </message>
     <message>
         <source>Benchmark</source>
@@ -1322,20 +1374,12 @@ Sample-by-sample comparison passed
         <translation>Compatibility mode</translation>
     </message>
     <message>
-        <source>Compression benchmark</source>
-        <translation>Compression benchmark</translation>
-    </message>
-    <message>
         <source>Compression level (0–8)</source>
         <translation>Compression level (0–8)</translation>
     </message>
     <message>
         <source>Conversion history</source>
         <translation>Conversion history</translation>
-    </message>
-    <message>
-        <source>Conversion history and errors</source>
-        <translation>Conversion history and errors</translation>
     </message>
     <message>
         <source>Conversion queue</source>
@@ -1410,10 +1454,6 @@ Sample-by-sample comparison passed
         <translation>Finishing cleanup before closing the window.</translation>
     </message>
     <message>
-        <source>FLAC encoder settings</source>
-        <translation>FLAC encoder settings</translation>
-    </message>
-    <message>
         <source>FLAC-Studio-batch.json</source>
         <translation>FLAC-Studio-batch.json</translation>
     </message>
@@ -1428,10 +1468,6 @@ Sample-by-sample comparison passed
     <message>
         <source>Include subfolders</source>
         <translation>Include subfolders</translation>
-    </message>
-    <message>
-        <source>Supported formats: WAV, FLAC, AIFF, AIFF-C</source>
-        <translation>Supported formats: WAV, FLAC, AIFF, AIFF-C</translation>
     </message>
     <message>
         <source>Keep folder structure</source>
@@ -1570,6 +1606,10 @@ Sample-by-sample comparison passed
         <translation>Remove selected</translation>
     </message>
     <message>
+        <source>Drag WAV, FLAC, or AIFF files or folders here</source>
+        <translation>Drag WAV, FLAC, or AIFF files or folders here</translation>
+    </message>
+    <message>
         <source>Report a conflict</source>
         <translation>Report a conflict</translation>
     </message>
@@ -1614,10 +1654,6 @@ Sample-by-sample comparison passed
         <translation>Source file</translation>
     </message>
     <message>
-        <source>Source: %1 bytes · %2 trials completed</source>
-        <translation>Source: %1 bytes · %2 trials completed</translation>
-    </message>
-    <message>
         <source>Speed</source>
         <translation>Speed</translation>
     </message>
@@ -1634,10 +1670,6 @@ Sample-by-sample comparison passed
         <translation>Start verification</translation>
     </message>
     <message>
-        <source>Starting %1 files with up to %2 in parallel.</source>
-        <translation>Starting %1 files with up to %2 in parallel.</translation>
-    </message>
-    <message>
         <source>Status</source>
         <translation>Status</translation>
     </message>
@@ -1648,10 +1680,6 @@ Sample-by-sample comparison passed
     <message>
         <source>Task failed: %1</source>
         <translation>Task failed: %1</translation>
-    </message>
-    <message>
-        <source>Tested %1 of %2 candidates.</source>
-        <translation>Tested %1 of %2 candidates.</translation>
     </message>
     <message>
         <source>The number of concurrent files depends on encoder threads per file and estimated buffer usage.</source>
@@ -1685,6 +1713,27 @@ Sample-by-sample comparison passed
         <source>Verified</source>
         <translation>Verified</translation>
     </message>
+    <message numerus="yes">
+        <source>%n file(s) · %1 waiting · %2 active · %3 verified · %4 failed · %5 canceled</source>
+        <translation>
+            <numerusform>%n file · %1 waiting · %2 active · %3 verified · %4 failed · %5 canceled</numerusform>
+            <numerusform>%n files · %1 waiting · %2 active · %3 verified · %4 failed · %5 canceled</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source> · %n source size(s) unknown</source>
+        <translation>
+            <numerusform> · %n source size unknown</numerusform>
+            <numerusform> · %n source sizes unknown</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>FLAC · Level %1 · %2 · %n encoder thread(s)</source>
+        <translation>
+            <numerusform>FLAC · Level %1 · %2 · %n encoder thread</numerusform>
+            <numerusform>FLAC · Level %1 · %2 · %n encoder threads</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Verified  %1</source>
         <translation>Verified  %1</translation>
@@ -1692,6 +1741,13 @@ Sample-by-sample comparison passed
     <message>
         <source>Verifying</source>
         <translation>Verifying</translation>
+    </message>
+    <message numerus="yes">
+        <source>Batch finished. %1 of %n file(s) verified.</source>
+        <translation>
+            <numerusform>Batch finished. %1 of %n file verified.</numerusform>
+            <numerusform>Batch finished. %1 of %n files verified.</numerusform>
+        </translation>
     </message>
     <message>
         <source>Working…</source>

@@ -80,14 +80,16 @@ bool Translators::select(Language selected)
     if (requested == active_) {
         return true;
     }
-    std::unique_ptr<QTranslator> next;
-    if (requested != Language::english) {
-        next = std::make_unique<QTranslator>();
-        const auto path = requested == Language::chinese ? u":/i18n/studio_zh_TW.qm"_s
-                                                        : u":/i18n/studio_ja_JP.qm"_s;
-        if (!next->load(path)) {
+    auto next = std::make_unique<QTranslator>();
+    const auto path = requested == Language::chinese ? u":/i18n/studio_zh_TW.qm"_s
+                    : requested == Language::japanese ? u":/i18n/studio_ja_JP.qm"_s
+                                                      : u":/i18n/studio_en_US.qm"_s;
+    if (!next->load(path)) {
+        // 英文是原文語言，清冊只提供單複數形式；缺少時仍可用原文顯示。
+        if (requested != Language::english) {
             return false;
         }
+        next.reset();
     }
     active_ = requested;
     if (next) {

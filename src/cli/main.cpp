@@ -77,8 +77,9 @@ unsigned unsignedArg(const QString& text, unsigned min, unsigned max)
 void showPcm(const PcmReport& report)
 {
     const auto& info = report.info;
-    print(StudioCli::tr("%1 Hz · %2-bit · %3 channels · %4 sample frames\nPCM MD5  %5\nPCM SHA-256  %6\n")
-        .arg(info.spec.rate).arg(info.spec.bits).arg(info.spec.channels).arg(info.frames)
+    print(StudioCli::tr("%1 Hz · %2-bit · %n channel(s) · %3 sample frames\nPCM MD5  %4\nPCM SHA-256  %5\n",
+                        nullptr, int(info.spec.channels))
+        .arg(info.spec.rate).arg(info.spec.bits).arg(info.frames)
         .arg(QString::fromLatin1(report.pcmMd5.toHex()), QString::fromLatin1(report.pcmSha256.toHex())));
     for (const auto& warning : info.warnings) {
         print(warning.display() + u'\n', true);
@@ -87,9 +88,10 @@ void showPcm(const PcmReport& report)
 
 void showInfo(const AudioInfo& info)
 {
-    print(StudioCli::tr("%1 · %2 Hz · %3-bit · %4 channels · %5 sample frames\nFile size %6 bytes, channel mask 0x%7\n")
+    print(StudioCli::tr("%1 · %2 Hz · %3-bit · %n channel(s) · %4 sample frames\nFile size %5 bytes, channel mask 0x%6\n",
+                        nullptr, int(info.spec.channels))
         .arg(formatName(info.format))
-        .arg(info.spec.rate).arg(info.spec.bits).arg(info.spec.channels).arg(info.frames)
+        .arg(info.spec.rate).arg(info.spec.bits).arg(info.frames)
         .arg(info.fileBytes).arg(info.spec.channelMask, 0, 16));
     if (!info.metadata.empty()) {
         print(displayStrings(info.metadata).join(u" · "_s) + u'\n');

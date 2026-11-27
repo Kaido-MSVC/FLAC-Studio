@@ -10,7 +10,9 @@
 #include <deque>
 #include <QDateTime>
 #include <QElapsedTimer>
+#include <algorithm>
 #include <array>
+#include <limits>
 #include <map>
 
 class QCheckBox;
@@ -28,6 +30,11 @@ class QTableWidget;
 class QTableWidgetItem;
 class QTimer;
 class QVBoxLayout;
+class QStackedLayout;
+class QDragLeaveEvent;
+namespace fluent {
+class DropFrame;
+}
 
 class StudioWindow final : public QMainWindow {
     Q_OBJECT
@@ -40,6 +47,7 @@ protected:
     void closeEvent(QCloseEvent* event) override;
     void dragEnterEvent(QDragEnterEvent* event) override;
     void dropEvent(QDropEvent* event) override;
+    void dragLeaveEvent(QDragLeaveEvent* event) override;
 
 private:
     enum Column { sourceFile, status, outputPath, format, rate, bits, channels,
@@ -78,9 +86,9 @@ private:
     QWidget* historyPage();
     QWidget* preferencesPage();
     QWidget* fileLine(QLineEdit*& edit, studio::Text title, bool folder = false);
-    QPushButton* action(studio::Text title, std::function<void()> handler);
+    QPushButton* action(studio::Text title, std::function<void()> handler, QPushButton* button = nullptr);
     void addPaths(const QStringList& paths);
-    void appendSources(std::vector<QueueSource> sources);
+    void appendSources(std::vector<QueueSource> sources, std::size_t duplicates);
     void removeRows();
     void startBatch(bool retry);
     void startVerify(bool inspectOnly);
@@ -94,7 +102,8 @@ private:
     void notify(studio::Text message);
     void retranslate();
     void setLanguage(int index);
-    void setRowStatus(Entry& entry, studio::Text status);
+    void setRowStatus(Entry& entry, studio::Text status, bool active = false);
+    void fileMenu();
     void renderEntry(const Entry& entry);
     void refreshSummary();
     void refreshStats();
@@ -113,6 +122,11 @@ private:
     void setTheme(int index);
 
     static studio::Text uiText(const char* source) { return studio::Text("StudioWindow", source); }
+    static studio::Text uiText(const char* source, std::size_t count)
+    {
+        return studio::Text("StudioWindow", source,
+            int(std::min<std::size_t>(count, std::size_t(std::numeric_limits<int>::max()))));
+    }
 
     studio::Translators& translators_;
     QSettings& prefs_;
@@ -128,6 +142,14 @@ private:
     QTabWidget* tabs_{};
     QTableWidget* queue_{};
     QWidget* emptyQueue_{};
+    fluent::DropFrame* dropZone_{};
+    QStackedLayout* queueStack_{};
+    QWidget* queueStats_{};
+    QWidget* progressPanel_{};
+    QPushButton* addFiles_{};
+    QPushButton* addFolder_{};
+    QAction* addFilesAction_{};
+    QAction* addFolderAction_{};
     QLabel* queueInfo_{};
     QLabel* capacity_{};
     QLabel* summary_{};

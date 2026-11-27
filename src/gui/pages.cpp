@@ -1,10 +1,12 @@
 #include "studio_window.hpp"
 #include "widgets.hpp"
+#include "fluent.hpp"
 
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDir>
 #include <QFileDialog>
+#include <QFileInfo>
 #include <QFormLayout>
 #include <QGridLayout>
 #include <QHeaderView>
@@ -14,6 +16,7 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QShortcut>
+#include <QStandardPaths>
 #include <QStackedLayout>
 #include <QStyle>
 #include <QTableWidget>
@@ -21,6 +24,25 @@
 
 using namespace Qt::StringLiterals;
 using namespace studio;
+
+namespace {
+constexpr QStringView sourceFolderKey(u"source-folder");
+
+bool existingDirectory(const QString& path)
+{
+    return !path.isEmpty() && QDir::isAbsolutePath(path) && QDir(path).exists();
+}
+
+QString audioPickerDirectory(const QSettings& prefs)
+{
+    const auto previous = prefs.value(sourceFolderKey).toString();
+    if (existingDirectory(previous)) {
+        return previous;
+    }
+    const auto music = QStandardPaths::writableLocation(QStandardPaths::MusicLocation);
+    return existingDirectory(music) ? music : QDir::homePath();
+}
+} // namespace
 
 QWidget* StudioWindow::fileLine(QLineEdit*& edit, Text title, bool folder)
 {
@@ -32,9 +54,20 @@ QWidget* StudioWindow::fileLine(QLineEdit*& edit, Text title, bool folder)
     edit->setClearButtonEnabled(true);
     layout->addWidget(edit, 1);
     auto* browse = action(folder ? uiText(QT_TR_NOOP("Choose folder…")) : uiText(QT_TR_NOOP("Browse…")), [this, field = edit, title, folder] {
-        const auto path = folder ? QFileDialog::getExistingDirectory(this, title.display(), field->text(), QFileDialog::ShowDirsOnly | QFileDialog::DontUseNativeDialog)
-            : QFileDialog::getOpenFileName(this, title.display(), field->text(), tr("Audio files (*.wav *.flac *.aif *.aiff *.aifc)") + u";;"_s +
-                  tr("All files (*)"), nullptr, QFileDialog::DontUseNativeDialog);
+        const auto current = field->text();
+        QString path;
+        if (folder) {
+            path = QFileDialog::getExistingDirectory(this, title.display(),
+                existingDirectory(current) ? current : QDir::homePath(), QFileDialog::ShowDirsOnly);
+        } else {
+            const auto useCurrent = QDir::isAbsolutePath(current) && QFileInfo::exists(current);
+            path = QFileDialog::getOpenFileName(this, title.display(),
+                useCurrent ? current : audioPickerDirectory(prefs_),
+                tr("Audio files (*.wav *.flac *.aif *.aiff *.aifc)") + u";;"_s + tr("All files (*)"));
+            if (!path.isEmpty()) {
+                prefs_.setValue(sourceFolderKey, QFileInfo(path).absolutePath());
+            }
+        }
         if (!path.isEmpty()) {
             field->setText(QDir::toNativeSeparators(path));
         }
@@ -51,18 +84,25 @@ QWidget* StudioWindow::batchPage()
     auto* layout = widgets::layout(page);
     layout->setSpacing(8);
     auto* toolbar = new QHBoxLayout;
-    auto* addFiles = action(uiText(QT_TR_NOOP("Add files…")), [this] {
-        addPaths(QFileDialog::getOpenFileNames(this, tr("Select audio files"), {}, tr("Audio files (*.wav *.flac *.aif *.aiff *.aifc)"), nullptr, QFileDialog::DontUseNativeDialog));
+    auto* addFiles = addFiles_ = action(uiText(QT_TR_NOOP("Add files…")), [this] {
+        const auto paths = QFileDialog::getOpenFileNames(this, tr("Select audio files"), audioPickerDirectory(prefs_),
+            tr("Audio files (*.wav *.flac *.aif *.aiff *.aifc)"));
+        if (!paths.isEmpty()) {
+            prefs_.setValue(sourceFolderKey, QFileInfo(paths.front()).absolutePath());
+            addPaths(paths);
+        }
     });
-    addFiles->setIcon(style()->standardIcon(QStyle::SP_FileIcon));
+    addFiles->setIcon(fluent::icon(fluent::glyph::addFile, fluent::Tone::text, style()->standardIcon(QStyle::SP_FileIcon)));
     toolbar->addWidget(addFiles);
-    auto* addFolder = action(uiText(QT_TR_NOOP("Add folder…")), [this] {
-        const auto path = QFileDialog::getExistingDirectory(this, tr("Select a source folder"), {}, QFileDialog::ShowDirsOnly | QFileDialog::DontUseNativeDialog);
+    auto* addFolder = addFolder_ = action(uiText(QT_TR_NOOP("Add folder…")), [this] {
+        const auto path = QFileDialog::getExistingDirectory(this, tr("Select a source folder"), audioPickerDirectory(prefs_),
+            QFileDialog::ShowDirsOnly);
         if (!path.isEmpty()) {
+            prefs_.setValue(sourceFolderKey, path);
             addPaths({path});
         }
     });
-    addFolder->setIcon(style()->standardIcon(QStyle::SP_DirIcon));
+    addFolder->setIcon(fluent::icon(fluent::glyph::addFolder, fluent::Tone::text, style()->standardIcon(QStyle::SP_DirIcon)));
     toolbar->addWidget(addFolder);
     recursive_ = new QCheckBox;
     bind([this] { recursive_->setText(tr("Include subfolders")); });
@@ -71,6 +111,7 @@ QWidget* StudioWindow::batchPage()
     locks_.push_back(recursive_);
     toolbar->addStretch();
     remove_ = action(uiText(QT_TR_NOOP("Remove selected")), [this] { removeRows(); });
+    remove_->setIcon(fluent::icon(fluent::glyph::remove));
     toolbar->addWidget(remove_);
     clear_ = action(uiText(QT_TR_NOOP("Clear queue")), [this] {
         entries_.clear();
@@ -78,6 +119,7 @@ QWidget* StudioWindow::batchPage()
         resetProgress();
         refreshQueue();
     });
+    clear_->setIcon(fluent::icon(fluent::glyph::clear));
     toolbar->addWidget(clear_);
     auto* columns = new QPushButton;
     auto* columnMenu = new QMenu(columns);
@@ -85,9 +127,8 @@ QWidget* StudioWindow::batchPage()
     bind([this, columns] { columns->setText(tr("Columns")); });
     layout->addLayout(toolbar);
 
-    auto* tableArea = new QWidget;
-    auto* stack = new QStackedLayout(tableArea);
-    stack->setStackingMode(QStackedLayout::StackAll);
+    dropZone_ = new fluent::DropFrame;
+    auto* stack = queueStack_ = new QStackedLayout(dropZone_);
     queue_ = new QTableWidget(0, columnCount);
     bind([this] { queue_->setAccessibleName(tr("Conversion queue")); });
     const std::array headers{QT_TR_NOOP("Source file"), QT_TR_NOOP("Status"), QT_TR_NOOP("Output path"),
@@ -105,12 +146,14 @@ QWidget* StudioWindow::batchPage()
     header->setDefaultSectionSize(100);
     header->setSortIndicator(sourceFile, Qt::AscendingOrder);
     queue_->setColumnWidth(sourceFile, 270);
-    queue_->setColumnWidth(status, 115);
+    queue_->setColumnWidth(status, 150);
     queue_->setColumnWidth(outputPath, 220);
     for (const auto column : {outputPath, bits, channels, duration, inputSize}) {
         queue_->setColumnHidden(column, true);
     }
     header->restoreState(prefs_.value(u"queue-header-v1"_s).toByteArray());
+    // 儲存的表頭狀態也包含此旗標，還原後再設定，讓最後一個顯示中的欄位延伸到表格右緣。
+    header->setStretchLastSection(true);
     queue_->setColumnHidden(sourceFile, false);
     for (int column = 1; column < columnCount; ++column) {
         auto* item = columnMenu->addAction(QString{});
@@ -133,28 +176,40 @@ QWidget* StudioWindow::batchPage()
     stack->addWidget(queue_);
 
     emptyQueue_ = new QWidget;
-    emptyQueue_->setAttribute(Qt::WA_TransparentForMouseEvents);
     auto* empty = new QVBoxLayout(emptyQueue_);
-    empty->setContentsMargins(12, 22, 12, 0);
-    empty->setSpacing(5);
+    empty->setContentsMargins(16, 16, 16, 16);
+    empty->setSpacing(0);
     empty->addStretch();
-    auto* glyph = new QLabel;
-    glyph->setAlignment(Qt::AlignCenter);
-    glyph->setPixmap(style()->standardIcon(QStyle::SP_FileIcon).pixmap({32, 32}, devicePixelRatioF()));
-    empty->addWidget(glyph);
-    auto* emptyTitle = label(uiText(QT_TR_NOOP("Drop audio files or folders here")), 13);
+    auto* glyph = new fluent::IconView(fluent::icon(fluent::glyph::music, fluent::Tone::muted,
+        style()->standardIcon(QStyle::SP_FileIcon)), 44);
+    empty->addWidget(glyph, 0, Qt::AlignHCenter);
+    empty->addSpacing(14);
+    auto* emptyTitle = label(uiText(QT_TR_NOOP("Drag WAV, FLAC, or AIFF files or folders here")), 13);
     emptyTitle->setAlignment(Qt::AlignCenter);
-    emptyTitle->setWordWrap(false);
     empty->addWidget(emptyTitle);
-    auto* supported = label(uiText(QT_TR_NOOP("Supported formats: WAV, FLAC, AIFF, AIFF-C")));
-    supported->setAlignment(Qt::AlignCenter);
-    supported->setWordWrap(false);
-    empty->addWidget(supported);
+    empty->addSpacing(16);
+    auto* emptyActions = new QHBoxLayout;
+    emptyActions->setSpacing(8);
+    emptyActions->addStretch();
+    for (auto* source : {addFiles, addFolder}) {
+        auto* shortcut = new QPushButton;
+        shortcut->setIcon(source->icon());
+        shortcut->setMinimumHeight(32);
+        bind([shortcut, source] { shortcut->setText(source->text()); });
+        connect(shortcut, &QPushButton::clicked, source, &QPushButton::click);
+        locks_.push_back(shortcut);
+        emptyActions->addWidget(shortcut);
+    }
+    emptyActions->addStretch();
+    empty->addLayout(emptyActions);
     empty->addStretch();
     stack->addWidget(emptyQueue_);
     stack->setCurrentWidget(emptyQueue_);
-    layout->addWidget(tableArea, 1);
+    layout->addWidget(dropZone_, 1);
 
+    queueStats_ = new QWidget;
+    auto* queueSummary = new QHBoxLayout(queueStats_);
+    queueSummary->setContentsMargins(0, 0, 0, 0);
     auto* stats = new QVBoxLayout;
     stats->setSpacing(3);
     queueInfo_ = widgets::label({});
@@ -164,14 +219,15 @@ QWidget* StudioWindow::batchPage()
     });
     stats->addWidget(queueInfo_);
     stats->addWidget(capacity_);
-    auto* queueSummary = new QHBoxLayout;
     queueSummary->addLayout(stats, 1);
     queueSummary->addWidget(columns, 0, Qt::AlignTop);
-    layout->addLayout(queueSummary);
+    layout->addWidget(queueStats_);
 
     auto* form = new QFormLayout;
     form->setRowWrapPolicy(QFormLayout::WrapLongRows);
     formRow(form, uiText(QT_TR_NOOP("Output folder")), fileLine(outputDir_, uiText(QT_TR_NOOP("Output folder")), true));
+    // startBatch() 不接受空白輸出資料夾，提示文字必須反映這個限制。
+    bind([this] { outputDir_->setPlaceholderText(tr("Required: converted files are saved in this folder")); });
     outputDir_->setText(prefs_.value(u"output-dir"_s).toString());
     auto* output = new QWidget;
     auto* controls = new QHBoxLayout(output);
@@ -197,16 +253,17 @@ QWidget* StudioWindow::batchPage()
     formRow(form, uiText(QT_TR_NOOP("Output options")), output);
     layout->addLayout(form);
 
-    auto* settings = new QHBoxLayout;
     summary_ = widgets::label({});
-    settings->addWidget(summary_, 1);
+    summary_->setWordWrap(false);
+    summary_->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
     editEncoder_ = new QPushButton;
+    editEncoder_->setFlat(true);
     bind([this] { editEncoder_->setText(tr("Edit encoder settings…")); });
     connect(editEncoder_, &QPushButton::clicked, this, [this] { tabs_->setCurrentIndex(1); });
-    settings->addWidget(editEncoder_);
-    layout->addLayout(settings);
 
-    auto* bars = new QGridLayout;
+    progressPanel_ = new QWidget;
+    auto* bars = new QGridLayout(progressPanel_);
+    bars->setContentsMargins(0, 0, 0, 0);
     bars->setVerticalSpacing(5);
     fileProgress_ = widgets::progress({});
     bind([this] { fileProgress_->setAccessibleName(tr("File progress")); });
@@ -228,16 +285,22 @@ QWidget* StudioWindow::batchPage()
     bars->addWidget(queueProgress_, 2, 1);
     bars->addWidget(timing_, 3, 0, 1, 2);
     bars->setColumnStretch(1, 1);
-    layout->addLayout(bars);
+    progressPanel_->hide();
+    layout->addWidget(progressPanel_);
 
     auto* bottom = new QHBoxLayout;
+    bottom->setSpacing(8);
+    bottom->addWidget(summary_, 1);
+    bottom->addWidget(editEncoder_);
     retry_ = action(uiText(QT_TR_NOOP("Retry failed or canceled")), [this] { startBatch(true); });
-    retry_->setIcon(style()->standardIcon(QStyle::SP_DialogRetryButton));
+    retry_->setIcon(fluent::icon(fluent::glyph::retry, fluent::Tone::text, style()->standardIcon(QStyle::SP_BrowserReload)));
+    retry_->hide();
     bottom->addWidget(retry_);
-    bottom->addStretch();
-    start_ = action(uiText(QT_TR_NOOP("Start conversion")), [this] { startBatch(false); });
+    start_ = action(uiText(QT_TR_NOOP("Start conversion")), [this] { startBatch(false); }, new fluent::AccentButton);
+    start_->setMinimumHeight(32);
+    start_->setMinimumWidth(132);
     start_->setDefault(true);
-    start_->setIcon(style()->standardIcon(QStyle::SP_MediaPlay));
+    start_->setIcon(fluent::icon(fluent::glyph::play, fluent::Tone::onAccent, style()->standardIcon(QStyle::SP_MediaPlay)));
     auto* removeShortcut = new QShortcut(QKeySequence(Qt::Key_Delete), queue_);
     removeShortcut->setContext(Qt::WidgetWithChildrenShortcut);
     connect(removeShortcut, &QShortcut::activated, remove_, &QPushButton::click);
@@ -250,7 +313,6 @@ QWidget* StudioWindow::encodePage()
 {
     auto* page = new QWidget;
     auto* layout = widgets::layout(page);
-    layout->addWidget(label(uiText(QT_TR_NOOP("FLAC encoder settings")), 15));
     auto* buttons = new QHBoxLayout;
     buttons->addWidget(action(uiText(QT_TR_NOOP("Reset defaults")), [this] { setEncoderOptions({}); }));
     buttons->addWidget(action(uiText(QT_TR_NOOP("Maximum compression")), [this] { setEncoderOptions(maximumCompression()); }));
@@ -343,7 +405,6 @@ QWidget* StudioWindow::verifyPage()
 {
     auto* page = new QWidget;
     auto* layout = widgets::layout(page);
-    layout->addWidget(label(uiText(QT_TR_NOOP("Audio integrity check")), 15));
     auto* form = new QFormLayout;
     form->setRowWrapPolicy(QFormLayout::WrapLongRows);
     formRow(form, uiText(QT_TR_NOOP("Audio file")), fileLine(verifyInput_, uiText(QT_TR_NOOP("Choose audio to verify"))));
@@ -367,7 +428,6 @@ QWidget* StudioWindow::historyPage()
     auto* page = new QWidget;
     auto* layout = widgets::layout(page);
     auto* row = new QHBoxLayout;
-    row->addWidget(label(uiText(QT_TR_NOOP("Conversion history and errors")), 15));
     row->addStretch();
     export_ = action(uiText(QT_TR_NOOP("Export last batch as JSON…")), [this] { exportBatch(); });
     row->addWidget(export_);
@@ -384,7 +444,6 @@ QWidget* StudioWindow::preferencesPage()
 {
     auto* page = new QWidget;
     auto* layout = widgets::layout(page);
-    layout->addWidget(label(uiText(QT_TR_NOOP("Appearance and batch resources")), 15));
     auto* form = new QFormLayout;
     form->setRowWrapPolicy(QFormLayout::WrapLongRows);
     language_ = new QComboBox;

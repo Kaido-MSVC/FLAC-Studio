@@ -18,30 +18,34 @@
 </translation>
     </message>
     <message>
-        <source>%1 · %2 Hz · %3-bit · %4 channels · %5 sample frames
-File size %6 bytes, channel mask 0x%7
-</source>
-        <translation>%1・%2 Hz・%3 ビット・%4 チャンネル・%5 サンプルフレーム
-ファイルサイズ %6 バイト、チャンネルマスク 0x%7
-</translation>
-    </message>
-    <message>
-        <source>%1 Hz · %2-bit · %3 channels · %4 sample frames
-PCM MD5  %5
-PCM SHA-256  %6
-</source>
-        <translation>%1 Hz・%2 ビット・%3 チャンネル・%4 サンプルフレーム
-PCM MD5  %5
-PCM SHA-256  %6
-</translation>
-    </message>
-    <message>
         <source>&lt;command&gt; [files…]</source>
         <translation>&lt;コマンド&gt; [ファイル…]</translation>
     </message>
     <message>
         <source>A batch supports up to 20,000 files.</source>
         <translation>一括処理は 20,000 件までです。</translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 Hz · %2-bit · %n channel(s) · %3 sample frames
+PCM MD5  %4
+PCM SHA-256  %5
+</source>
+        <translation>
+            <numerusform>%1 Hz・%2 ビット・%n チャンネル・%3 サンプルフレーム
+PCM MD5  %4
+PCM SHA-256  %5
+</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 · %2 Hz · %3-bit · %n channel(s) · %4 sample frames
+File size %5 bytes, channel mask 0x%6
+</source>
+        <translation>
+            <numerusform>%1・%2 Hz・%3 ビット・%n チャンネル・%4 サンプルフレーム
+ファイルサイズ %5 バイト、チャンネルマスク 0x%6
+</numerusform>
+        </translation>
     </message>
     <message>
         <source>--format requires flac, wav, or aiff.</source>
@@ -243,14 +247,6 @@ PCM SHA-256  %6
 <context>
     <name>StudioCore</name>
     <message>
-        <source>Some pictures exceed the FLAC picture block limit and were omitted.</source>
-        <translation>FLAC の画像ブロックの上限を超えた画像は省略されました。</translation>
-    </message>
-    <message>
-        <source>Some text tags exceed the FLAC comment block limit and were omitted.</source>
-        <translation>FLAC のコメントブロックの上限を超えたテキストタグは省略されました。</translation>
-    </message>
-    <message>
         <source>FLAC comments or pictures are malformed or exceed the metadata limits.</source>
         <translation>FLAC のコメントまたは画像が不正か、メタデータの上限を超えています。</translation>
     </message>
@@ -261,6 +257,10 @@ PCM SHA-256  %6
     <message>
         <source>ID3 and native text disagree. The differing native values were retained in separate tags.</source>
         <translation>ID3 とコンテナー固有のテキストが異なります。異なる値は別のタグに保持されました。</translation>
+    </message>
+    <message>
+        <source>Native text that is an ASCII-downgraded copy of ID3 was skipped.</source>
+        <translation>コンテナー固有のテキストは ID3 を ASCII に変換した複製のため、省略しました。</translation>
     </message>
     <message>
         <source>The metadata preview shows at most 128 text tags.</source>
@@ -331,16 +331,16 @@ PCM SHA-256  %6
         <translation>FLAC のメタデータブロックが不完全または重複しています。</translation>
     </message>
     <message>
-        <source>Some FLAC blocks or tags have no portable mapping in this output and will not be retained.</source>
-        <translation>出力形式に対応しない一部の FLAC ブロックやタグは保持されません。</translation>
-    </message>
-    <message>
-        <source>Some text tags could not be represented in the destination container.</source>
-        <translation>出力コンテナーで表現できない一部のテキストタグは保持されません。</translation>
-    </message>
-    <message>
         <source>A source seek point beyond the end of the audio was skipped.</source>
         <translation>音声の終端を超える入力のシークポイントを除外しました。</translation>
+    </message>
+    <message>
+        <source>Some text tags exceed the FLAC comment block limit and were omitted.</source>
+        <translation>FLAC のコメントブロックの上限を超えたテキストタグは省略されました。</translation>
+    </message>
+    <message>
+        <source>Some pictures exceed the FLAC picture block limit and were omitted.</source>
+        <translation>FLAC の画像ブロックの上限を超えた画像は省略されました。</translation>
     </message>
     <message>
         <source>A WAV chunk extends past the end of the file.</source>
@@ -941,17 +941,33 @@ PCM SHA-256  %6
         <source> · Smallest: %1 bytes (%2)</source>
         <translation>・最小 %1 バイト（%2）</translation>
     </message>
+    <message numerus="yes">
+        <source>%n trial(s)</source>
+        <translation>
+            <numerusform>%n 回</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n second(s)</source>
+        <translation>
+            <numerusform>%n 秒</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Tested %1 of %n candidate(s).</source>
+        <translation>
+            <numerusform>%n 件中 %1 件の設定を試しました。</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Source: %1 bytes · %n trial(s) completed</source>
+        <translation>
+            <numerusform>入力 %1 バイト・試行 %n 件</numerusform>
+        </translation>
+    </message>
     <message>
         <source> · Time limit reached</source>
         <translation>・制限時間に到達</translation>
-    </message>
-    <message>
-        <source> seconds</source>
-        <translation> 秒</translation>
-    </message>
-    <message>
-        <source> trials</source>
-        <translation> 回</translation>
     </message>
     <message>
         <source>
@@ -994,16 +1010,8 @@ Sample-by-sample comparison passed
         <translation>%1%</translation>
     </message>
     <message>
-        <source>%1 files · %2 waiting · %3 active · %4 verified · %5 failed · %6 canceled</source>
-        <translation>全 %1 ファイル · 待機 %2 · 処理中 %3 · 検証済み %4 · 失敗 %5 · キャンセル済み %6</translation>
-    </message>
-    <message>
         <source>Source total %1 · Verified output %2</source>
         <translation>入力合計 %1 · 検証済みの出力 %2</translation>
-    </message>
-    <message>
-        <source> · %1 source sizes unknown</source>
-        <translation> · 入力サイズ不明 %1 件</translation>
     </message>
     <message>
         <source> · Saved %1</source>
@@ -1030,8 +1038,12 @@ Sample-by-sample comparison passed
         <translation> · PCM 検証オン</translation>
     </message>
     <message>
-        <source>FLAC · Level %1 · %2 · %3 encoder threads</source>
-        <translation>FLAC · レベル %1 · %2 · エンコーダー %3 スレッド</translation>
+        <source>FLAC · Level %1 · Verify %2</source>
+        <translation>FLAC · レベル %1 · 検証 %2</translation>
+    </message>
+    <message>
+        <source> · Custom settings</source>
+        <translation> · カスタム設定</translation>
     </message>
     <message>
         <source>Custom</source>
@@ -1062,10 +1074,6 @@ Sample-by-sample comparison passed
         <translation>%1 · %2 · 処理中 %3 件</translation>
     </message>
     <message>
-        <source>%1× audio</source>
-        <translation>音声時間の %1 倍</translation>
-    </message>
-    <message>
         <source>Elapsed %1 · Speed %2</source>
         <translation>経過 %1 · 速度 %2</translation>
     </message>
@@ -1073,9 +1081,33 @@ Sample-by-sample comparison passed
         <source> · Remaining %1</source>
         <translation> · 推定残り %1</translation>
     </message>
+    <message numerus="yes">
+        <source>Added %n audio file(s) · Duplicates skipped: %1</source>
+        <translation>
+            <numerusform>音声ファイルを %n 件追加し、重複した %1 件をスキップしました。</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Added %n audio file(s).</source>
+        <translation>
+            <numerusform>音声ファイルを %n 件追加しました。</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Removed %n file(s) from the queue.</source>
+        <translation>
+            <numerusform>一覧から %n 件のファイルを除外しました。</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Starting %n file(s) with up to %1 in parallel.</source>
+        <translation>
+            <numerusform>%n 件の処理を開始します。同時に最大 %1 件を処理します。</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Decoding and writing</source>
-        <translation>デコード・書き込み中</translation>
+        <translation>変換中</translation>
     </message>
     <message>
         <source>Committing output</source>
@@ -1085,13 +1117,31 @@ Sample-by-sample comparison passed
         <source>%1  %2</source>
         <translation>%1  %2</translation>
     </message>
-    <message>
-        <source>%1 · %2 Hz · %3-bit · %4 channels
-%5 sample frames · %6 bytes · Channel mask 0x%7
+    <message numerus="yes">
+        <source>%1 · %2 Hz · %3-bit · %n channel(s)
+%4 sample frames · %5 bytes · Channel mask 0x%6
 </source>
-        <translation>%1・%2 Hz・%3 ビット・%4 チャンネル
-%5 サンプルフレーム・%6 バイト・チャンネルマスク 0x%7
-</translation>
+        <translation>
+            <numerusform>%1・%2 Hz・%3 ビット・%n チャンネル
+%4 サンプルフレーム・%5 バイト・チャンネルマスク 0x%6
+</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>&amp;File</source>
+        <translation>ファイル(&amp;F)</translation>
+    </message>
+    <message>
+        <source>Add &amp;files…</source>
+        <translation>ファイルを追加(&amp;F)…</translation>
+    </message>
+    <message>
+        <source>Add f&amp;older…</source>
+        <translation>フォルダーを追加(&amp;O)…</translation>
+    </message>
+    <message>
+        <source>E&amp;xit</source>
+        <translation>終了(&amp;X)</translation>
     </message>
     <message>
         <source>A batch supports up to 20,000 files.</source>
@@ -1158,12 +1208,12 @@ Sample-by-sample comparison passed
         <translation>サイズ比</translation>
     </message>
     <message>
-        <source>Drop audio files or folders here</source>
-        <translation>音声ファイルやフォルダーをここにドロップ</translation>
-    </message>
-    <message>
         <source>Size ratio is output file bytes divided by source file bytes for successful items. Sizes include the containers and metadata.</source>
         <translation>サイズ比は検証済み項目の出力バイト数を入力バイト数で割った値です。サイズにはコンテナーとメタデータも含まれます。</translation>
+    </message>
+    <message>
+        <source>Required: converted files are saved in this folder</source>
+        <translation>必須：変換後のファイルはこのフォルダーに保存されます</translation>
     </message>
     <message>
         <source>Edit encoder settings…</source>
@@ -1178,10 +1228,6 @@ Sample-by-sample comparison passed
         <translation>音声の詳細、メタデータ、PCM 検証結果がここに表示されます。</translation>
     </message>
     <message>
-        <source>Appearance and batch resources</source>
-        <translation>外観と一括処理の設定</translation>
-    </message>
-    <message>
         <source>Apply selected settings</source>
         <translation>選択した設定を適用</translation>
     </message>
@@ -1190,16 +1236,8 @@ Sample-by-sample comparison passed
         <translation>音声ファイル</translation>
     </message>
     <message>
-        <source>Audio files added: %1</source>
-        <translation>音声ファイルを %1 件追加しました。</translation>
-    </message>
-    <message>
         <source>Audio information loaded.</source>
         <translation>音声情報を読み込みました。</translation>
-    </message>
-    <message>
-        <source>Audio integrity check</source>
-        <translation>音声の整合性検証</translation>
     </message>
     <message>
         <source>Audio properties, metadata, and verification results</source>
@@ -1220,10 +1258,6 @@ Sample-by-sample comparison passed
     <message>
         <source>Batch conversion</source>
         <translation>一括変換</translation>
-    </message>
-    <message>
-        <source>Batch finished. Files verified: %1 of %2.</source>
-        <translation>一括処理が終了しました。検証済み: %2 件中 %1 件。</translation>
     </message>
     <message>
         <source>Benchmark</source>
@@ -1322,20 +1356,12 @@ Sample-by-sample comparison passed
         <translation>互換モード</translation>
     </message>
     <message>
-        <source>Compression benchmark</source>
-        <translation>圧縮率の比較</translation>
-    </message>
-    <message>
         <source>Compression level (0–8)</source>
         <translation>圧縮レベル（0～8）</translation>
     </message>
     <message>
         <source>Conversion history</source>
         <translation>変換履歴</translation>
-    </message>
-    <message>
-        <source>Conversion history and errors</source>
-        <translation>変換履歴とエラー</translation>
     </message>
     <message>
         <source>Conversion queue</source>
@@ -1410,10 +1436,6 @@ Sample-by-sample comparison passed
         <translation>現在の処理を片付けてからウィンドウを閉じます。</translation>
     </message>
     <message>
-        <source>FLAC encoder settings</source>
-        <translation>FLAC エンコード設定</translation>
-    </message>
-    <message>
         <source>FLAC-Studio-batch.json</source>
         <translation>FLAC-Studio-一括変換.json</translation>
     </message>
@@ -1428,10 +1450,6 @@ Sample-by-sample comparison passed
     <message>
         <source>Include subfolders</source>
         <translation>サブフォルダーも検索</translation>
-    </message>
-    <message>
-        <source>Supported formats: WAV, FLAC, AIFF, AIFF-C</source>
-        <translation>対応形式：WAV、FLAC、AIFF、AIFF-C</translation>
     </message>
     <message>
         <source>Keep folder structure</source>
@@ -1555,7 +1573,7 @@ Sample-by-sample comparison passed
     </message>
     <message>
         <source>Queued</source>
-        <translation>キューに追加済み</translation>
+        <translation>順番待ち</translation>
     </message>
     <message>
         <source>Read audio information</source>
@@ -1568,6 +1586,10 @@ Sample-by-sample comparison passed
     <message>
         <source>Remove selected</source>
         <translation>選択項目を除外</translation>
+    </message>
+    <message>
+        <source>Drag WAV, FLAC, or AIFF files or folders here</source>
+        <translation>WAV / FLAC / AIFF ファイルまたはフォルダーをここにドラッグ</translation>
     </message>
     <message>
         <source>Report a conflict</source>
@@ -1614,10 +1636,6 @@ Sample-by-sample comparison passed
         <translation>入力ファイル</translation>
     </message>
     <message>
-        <source>Source: %1 bytes · %2 trials completed</source>
-        <translation>入力 %1 バイト・試行 %2 件</translation>
-    </message>
-    <message>
         <source>Speed</source>
         <translation>速度</translation>
     </message>
@@ -1634,10 +1652,6 @@ Sample-by-sample comparison passed
         <translation>検証を開始</translation>
     </message>
     <message>
-        <source>Starting %1 files with up to %2 in parallel.</source>
-        <translation>%1 件の処理を開始します。同時に最大 %2 件を処理します。</translation>
-    </message>
-    <message>
         <source>Status</source>
         <translation>状態</translation>
     </message>
@@ -1648,10 +1662,6 @@ Sample-by-sample comparison passed
     <message>
         <source>Task failed: %1</source>
         <translation>処理に失敗しました: %1</translation>
-    </message>
-    <message>
-        <source>Tested %1 of %2 candidates.</source>
-        <translation>%2 件中 %1 件の設定を試しました。</translation>
     </message>
     <message>
         <source>The number of concurrent files depends on encoder threads per file and estimated buffer usage.</source>
@@ -1685,6 +1695,24 @@ Sample-by-sample comparison passed
         <source>Verified</source>
         <translation>検証済み</translation>
     </message>
+    <message numerus="yes">
+        <source>%n file(s) · %1 waiting · %2 active · %3 verified · %4 failed · %5 canceled</source>
+        <translation>
+            <numerusform>全 %n ファイル · 待機 %1 · 処理中 %2 · 検証済み %3 · 失敗 %4 · キャンセル済み %5</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source> · %n source size(s) unknown</source>
+        <translation>
+            <numerusform> · 入力サイズ不明 %n 件</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>FLAC · Level %1 · %2 · %n encoder thread(s)</source>
+        <translation>
+            <numerusform>FLAC · レベル %1 · %2 · エンコーダー %n スレッド</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Verified  %1</source>
         <translation>検証済み  %1</translation>
@@ -1692,6 +1720,12 @@ Sample-by-sample comparison passed
     <message>
         <source>Verifying</source>
         <translation>検証中</translation>
+    </message>
+    <message numerus="yes">
+        <source>Batch finished. %1 of %n file(s) verified.</source>
+        <translation>
+            <numerusform>一括処理が終了しました。検証済み: %n 件中 %1 件。</numerusform>
+        </translation>
     </message>
     <message>
         <source>Working…</source>

@@ -18,30 +18,34 @@
 </translation>
     </message>
     <message>
-        <source>%1 · %2 Hz · %3-bit · %4 channels · %5 sample frames
-File size %6 bytes, channel mask 0x%7
-</source>
-        <translation>%1 · %2 Hz · %3 位元 · %4 聲道 · %5 個樣本框
-檔案大小 %6 位元組，聲道遮罩 0x%7
-</translation>
-    </message>
-    <message>
-        <source>%1 Hz · %2-bit · %3 channels · %4 sample frames
-PCM MD5  %5
-PCM SHA-256  %6
-</source>
-        <translation>%1 Hz · %2 位元 · %3 聲道 · %4 個樣本框
-PCM MD5  %5
-PCM SHA-256  %6
-</translation>
-    </message>
-    <message>
         <source>&lt;command&gt; [files…]</source>
         <translation>&lt;指令&gt; [檔案…]</translation>
     </message>
     <message>
         <source>A batch supports up to 20,000 files.</source>
         <translation>每批最多 20000 個檔案。</translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 Hz · %2-bit · %n channel(s) · %3 sample frames
+PCM MD5  %4
+PCM SHA-256  %5
+</source>
+        <translation>
+            <numerusform>%1 Hz · %2 位元 · %n 聲道 · %3 個樣本框
+PCM MD5  %4
+PCM SHA-256  %5
+</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%1 · %2 Hz · %3-bit · %n channel(s) · %4 sample frames
+File size %5 bytes, channel mask 0x%6
+</source>
+        <translation>
+            <numerusform>%1 · %2 Hz · %3 位元 · %n 聲道 · %4 個樣本框
+檔案大小 %5 位元組，聲道遮罩 0x%6
+</numerusform>
+        </translation>
     </message>
     <message>
         <source>--format requires flac, wav, or aiff.</source>
@@ -243,14 +247,6 @@ PCM SHA-256  %6
 <context>
     <name>StudioCore</name>
     <message>
-        <source>Some pictures exceed the FLAC picture block limit and were omitted.</source>
-        <translation>部分圖片超過 FLAC 圖片區塊上限，已略過。</translation>
-    </message>
-    <message>
-        <source>Some text tags exceed the FLAC comment block limit and were omitted.</source>
-        <translation>部分文字標籤超過 FLAC 註記區塊上限，已略過。</translation>
-    </message>
-    <message>
         <source>FLAC comments or pictures are malformed or exceed the metadata limits.</source>
         <translation>FLAC 註記或圖片的格式有誤，或超過中繼資料上限。</translation>
     </message>
@@ -261,6 +257,10 @@ PCM SHA-256  %6
     <message>
         <source>ID3 and native text disagree. The differing native values were retained in separate tags.</source>
         <translation>ID3 與容器原生文字不一致。不同的原生值已保留在獨立標籤。</translation>
+    </message>
+    <message>
+        <source>Native text that is an ASCII-downgraded copy of ID3 was skipped.</source>
+        <translation>原生文字為 ID3 的 ASCII 降級版本，已略過。</translation>
     </message>
     <message>
         <source>The metadata preview shows at most 128 text tags.</source>
@@ -331,16 +331,16 @@ PCM SHA-256  %6
         <translation>FLAC 中繼資料區塊不完整或重複。</translation>
     </message>
     <message>
-        <source>Some FLAC blocks or tags have no portable mapping in this output and will not be retained.</source>
-        <translation>部分 FLAC 區塊或標籤無法對應至輸出格式，將略過這些資料。</translation>
-    </message>
-    <message>
-        <source>Some text tags could not be represented in the destination container.</source>
-        <translation>部分文字標籤無法在目標容器中保留。</translation>
-    </message>
-    <message>
         <source>A source seek point beyond the end of the audio was skipped.</source>
         <translation>已略過超出音訊長度的來源定位點。</translation>
+    </message>
+    <message>
+        <source>Some text tags exceed the FLAC comment block limit and were omitted.</source>
+        <translation>部分文字標籤超過 FLAC 註記區塊上限，已略過。</translation>
+    </message>
+    <message>
+        <source>Some pictures exceed the FLAC picture block limit and were omitted.</source>
+        <translation>部分圖片超過 FLAC 圖片區塊上限，已略過。</translation>
     </message>
     <message>
         <source>A WAV chunk extends past the end of the file.</source>
@@ -941,17 +941,33 @@ PCM SHA-256  %6
         <source> · Smallest: %1 bytes (%2)</source>
         <translation> · 最小輸出 %1 位元組（%2）</translation>
     </message>
+    <message numerus="yes">
+        <source>%n trial(s)</source>
+        <translation>
+            <numerusform>%n 次</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>%n second(s)</source>
+        <translation>
+            <numerusform>%n 秒</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Tested %1 of %n candidate(s).</source>
+        <translation>
+            <numerusform>已測試 %1／%n 個組合。</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Source: %1 bytes · %n trial(s) completed</source>
+        <translation>
+            <numerusform>來源 %1 位元組 · 已測試 %n 個組合</numerusform>
+        </translation>
+    </message>
     <message>
         <source> · Time limit reached</source>
         <translation> · 已達時間上限</translation>
-    </message>
-    <message>
-        <source> seconds</source>
-        <translation> 秒</translation>
-    </message>
-    <message>
-        <source> trials</source>
-        <translation> 次</translation>
     </message>
     <message>
         <source>
@@ -994,16 +1010,8 @@ Sample-by-sample comparison passed
         <translation>%1%</translation>
     </message>
     <message>
-        <source>%1 files · %2 waiting · %3 active · %4 verified · %5 failed · %6 canceled</source>
-        <translation>共 %1 個檔案 · 等待 %2 · 處理中 %3 · 驗證通過 %4 · 失敗 %5 · 已取消 %6</translation>
-    </message>
-    <message>
         <source>Source total %1 · Verified output %2</source>
         <translation>來源總容量 %1 · 已驗證輸出 %2</translation>
-    </message>
-    <message>
-        <source> · %1 source sizes unknown</source>
-        <translation> · %1 個來源的大小未知</translation>
     </message>
     <message>
         <source> · Saved %1</source>
@@ -1030,8 +1038,12 @@ Sample-by-sample comparison passed
         <translation> · 啟用 PCM 驗證</translation>
     </message>
     <message>
-        <source>FLAC · Level %1 · %2 · %3 encoder threads</source>
-        <translation>FLAC · 等級 %1 · %2 · %3 個編碼執行緒</translation>
+        <source>FLAC · Level %1 · Verify %2</source>
+        <translation>FLAC · 壓縮等級 %1 · 驗證%2</translation>
+    </message>
+    <message>
+        <source> · Custom settings</source>
+        <translation> · 自訂設定</translation>
     </message>
     <message>
         <source>Custom</source>
@@ -1062,16 +1074,36 @@ Sample-by-sample comparison passed
         <translation>%1 · %2 · 同時處理 %3 個檔案</translation>
     </message>
     <message>
-        <source>%1× audio</source>
-        <translation>音訊時間的 %1 倍</translation>
-    </message>
-    <message>
         <source>Elapsed %1 · Speed %2</source>
         <translation>經過 %1 · 速度 %2</translation>
     </message>
     <message>
         <source> · Remaining %1</source>
         <translation> · 預估剩餘 %1</translation>
+    </message>
+    <message numerus="yes">
+        <source>Added %n audio file(s) · Duplicates skipped: %1</source>
+        <translation>
+            <numerusform>已新增 %n 個音訊檔案，略過 %1 個重複檔案。</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Added %n audio file(s).</source>
+        <translation>
+            <numerusform>已新增 %n 個音訊檔案。</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Removed %n file(s) from the queue.</source>
+        <translation>
+            <numerusform>已從清單移除 %n 個檔案。</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>Starting %n file(s) with up to %1 in parallel.</source>
+        <translation>
+            <numerusform>開始處理 %n 個檔案，最多同時處理 %1 個。</numerusform>
+        </translation>
     </message>
     <message>
         <source>Decoding and writing</source>
@@ -1085,13 +1117,31 @@ Sample-by-sample comparison passed
         <source>%1  %2</source>
         <translation>%1  %2</translation>
     </message>
-    <message>
-        <source>%1 · %2 Hz · %3-bit · %4 channels
-%5 sample frames · %6 bytes · Channel mask 0x%7
+    <message numerus="yes">
+        <source>%1 · %2 Hz · %3-bit · %n channel(s)
+%4 sample frames · %5 bytes · Channel mask 0x%6
 </source>
-        <translation>%1 · %2 Hz · %3 位元 · %4 聲道
-%5 個樣本框 · %6 位元組 · 聲道遮罩 0x%7
-</translation>
+        <translation>
+            <numerusform>%1 · %2 Hz · %3 位元 · %n 聲道
+%4 個樣本框 · %5 位元組 · 聲道遮罩 0x%6
+</numerusform>
+        </translation>
+    </message>
+    <message>
+        <source>&amp;File</source>
+        <translation>檔案(&amp;F)</translation>
+    </message>
+    <message>
+        <source>Add &amp;files…</source>
+        <translation>新增檔案(&amp;F)…</translation>
+    </message>
+    <message>
+        <source>Add f&amp;older…</source>
+        <translation>新增資料夾(&amp;O)…</translation>
+    </message>
+    <message>
+        <source>E&amp;xit</source>
+        <translation>結束(&amp;X)</translation>
     </message>
     <message>
         <source>A batch supports up to 20,000 files.</source>
@@ -1158,12 +1208,12 @@ Sample-by-sample comparison passed
         <translation>容量比例</translation>
     </message>
     <message>
-        <source>Drop audio files or folders here</source>
-        <translation>將音訊檔案或資料夾拖曳到此處</translation>
-    </message>
-    <message>
         <source>Size ratio is output file bytes divided by source file bytes for successful items. Sizes include the containers and metadata.</source>
         <translation>容量比例以驗證通過項目的輸出位元組除以來源位元組計算。容量包含容器與中繼資料。</translation>
+    </message>
+    <message>
+        <source>Required: converted files are saved in this folder</source>
+        <translation>必填：轉檔後的檔案會存到這個資料夾</translation>
     </message>
     <message>
         <source>Edit encoder settings…</source>
@@ -1178,10 +1228,6 @@ Sample-by-sample comparison passed
         <translation>此處顯示音訊屬性、中繼資料及 PCM 驗證結果。</translation>
     </message>
     <message>
-        <source>Appearance and batch resources</source>
-        <translation>外觀與批次資源</translation>
-    </message>
-    <message>
         <source>Apply selected settings</source>
         <translation>套用選取設定</translation>
     </message>
@@ -1190,16 +1236,8 @@ Sample-by-sample comparison passed
         <translation>音訊檔案</translation>
     </message>
     <message>
-        <source>Audio files added: %1</source>
-        <translation>已新增 %1 個音訊檔案。</translation>
-    </message>
-    <message>
         <source>Audio information loaded.</source>
         <translation>已讀取音訊資訊。</translation>
-    </message>
-    <message>
-        <source>Audio integrity check</source>
-        <translation>音訊完整性驗證</translation>
     </message>
     <message>
         <source>Audio properties, metadata, and verification results</source>
@@ -1220,10 +1258,6 @@ Sample-by-sample comparison passed
     <message>
         <source>Batch conversion</source>
         <translation>批次轉檔</translation>
-    </message>
-    <message>
-        <source>Batch finished. Files verified: %1 of %2.</source>
-        <translation>批次結束，%1／%2 個檔案驗證通過。</translation>
     </message>
     <message>
         <source>Benchmark</source>
@@ -1322,20 +1356,12 @@ Sample-by-sample comparison passed
         <translation>相容性模式</translation>
     </message>
     <message>
-        <source>Compression benchmark</source>
-        <translation>壓縮效率比較</translation>
-    </message>
-    <message>
         <source>Compression level (0–8)</source>
         <translation>壓縮等級（0–8）</translation>
     </message>
     <message>
         <source>Conversion history</source>
         <translation>轉檔紀錄</translation>
-    </message>
-    <message>
-        <source>Conversion history and errors</source>
-        <translation>轉檔紀錄與錯誤</translation>
     </message>
     <message>
         <source>Conversion queue</source>
@@ -1410,10 +1436,6 @@ Sample-by-sample comparison passed
         <translation>正在清理目前作業，稍後關閉視窗。</translation>
     </message>
     <message>
-        <source>FLAC encoder settings</source>
-        <translation>FLAC 編碼設定</translation>
-    </message>
-    <message>
         <source>FLAC-Studio-batch.json</source>
         <translation>FLAC-Studio-批次.json</translation>
     </message>
@@ -1428,10 +1450,6 @@ Sample-by-sample comparison passed
     <message>
         <source>Include subfolders</source>
         <translation>搜尋子資料夾</translation>
-    </message>
-    <message>
-        <source>Supported formats: WAV, FLAC, AIFF, AIFF-C</source>
-        <translation>支援 WAV、FLAC、AIFF、AIFF-C</translation>
     </message>
     <message>
         <source>Keep folder structure</source>
@@ -1570,6 +1588,10 @@ Sample-by-sample comparison passed
         <translation>移除選取</translation>
     </message>
     <message>
+        <source>Drag WAV, FLAC, or AIFF files or folders here</source>
+        <translation>拖曳 WAV / FLAC / AIFF 檔案或資料夾到這裡</translation>
+    </message>
+    <message>
         <source>Report a conflict</source>
         <translation>同名時回報錯誤</translation>
     </message>
@@ -1614,10 +1636,6 @@ Sample-by-sample comparison passed
         <translation>來源檔案</translation>
     </message>
     <message>
-        <source>Source: %1 bytes · %2 trials completed</source>
-        <translation>來源 %1 位元組 · 已測試 %2 個組合</translation>
-    </message>
-    <message>
         <source>Speed</source>
         <translation>速度</translation>
     </message>
@@ -1634,10 +1652,6 @@ Sample-by-sample comparison passed
         <translation>開始驗證</translation>
     </message>
     <message>
-        <source>Starting %1 files with up to %2 in parallel.</source>
-        <translation>開始處理 %1 個檔案，最多同時處理 %2 個。</translation>
-    </message>
-    <message>
         <source>Status</source>
         <translation>狀態</translation>
     </message>
@@ -1648,10 +1662,6 @@ Sample-by-sample comparison passed
     <message>
         <source>Task failed: %1</source>
         <translation>作業失敗：%1</translation>
-    </message>
-    <message>
-        <source>Tested %1 of %2 candidates.</source>
-        <translation>已測試 %1／%2 個組合。</translation>
     </message>
     <message>
         <source>The number of concurrent files depends on encoder threads per file and estimated buffer usage.</source>
@@ -1685,6 +1695,24 @@ Sample-by-sample comparison passed
         <source>Verified</source>
         <translation>驗證通過</translation>
     </message>
+    <message numerus="yes">
+        <source>%n file(s) · %1 waiting · %2 active · %3 verified · %4 failed · %5 canceled</source>
+        <translation>
+            <numerusform>共 %n 個檔案 · 等待 %1 · 處理中 %2 · 驗證通過 %3 · 失敗 %4 · 已取消 %5</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source> · %n source size(s) unknown</source>
+        <translation>
+            <numerusform> · %n 個來源的大小未知</numerusform>
+        </translation>
+    </message>
+    <message numerus="yes">
+        <source>FLAC · Level %1 · %2 · %n encoder thread(s)</source>
+        <translation>
+            <numerusform>FLAC · 等級 %1 · %2 · %n 個編碼執行緒</numerusform>
+        </translation>
+    </message>
     <message>
         <source>Verified  %1</source>
         <translation>驗證通過  %1</translation>
@@ -1692,6 +1720,12 @@ Sample-by-sample comparison passed
     <message>
         <source>Verifying</source>
         <translation>驗證中</translation>
+    </message>
+    <message numerus="yes">
+        <source>Batch finished. %1 of %n file(s) verified.</source>
+        <translation>
+            <numerusform>批次結束，%1／%n 個檔案驗證通過。</numerusform>
+        </translation>
     </message>
     <message>
         <source>Working…</source>

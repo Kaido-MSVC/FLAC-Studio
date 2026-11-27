@@ -146,6 +146,26 @@ def id3_fixture():
     return buffer.getvalue()
 
 
+DOWNGRADE_SOURCE = {
+    "ALBUM": ["Carmen‐Fantasie"],
+    "ARTIST": ["Anne‐Sophie Mutter"],
+    "TITLE": ["Légende en sol mineur, op. 17"],
+    "GENRE": ["Klassik"],
+}
+# JSON 報告的警告固定使用 zh-TW 清冊（Text::legacy），不隨 --lang 改變。
+DOWNGRADED = "原生文字為 ID3 的 ASCII 降級版本，已略過。"
+DISAGREE = "ID3 與容器原生文字不一致。不同的原生值已保留在獨立標籤。"
+
+
+def downgrade_id3():
+    tag = ID3()
+    for frame_id, key in (("TALB", "ALBUM"), ("TPE1", "ARTIST"), ("TIT2", "TITLE"), ("TCON", "GENRE")):
+        tag.add(Frames[frame_id](encoding=3, text=DOWNGRADE_SOURCE[key]))
+    buffer = BytesIO()
+    tag.save(buffer, padding=lambda _: 0)
+    return buffer.getvalue()
+
+
 def tagged_file(path, compress):
     pcm_file(path, compress)
     if path.suffix == ".flac":
@@ -292,6 +312,35 @@ def native_tests(root):
     out = root / "conflict.flac"
     assert run(wav, out)["warnings"]
     check(out, EXPECTED | {"RIFF INFO:ARTIST": ["????"]}, EXPECTED_IMAGES)
+
+    # ANSI 標籤工具留下的 ASCII 降級副本會略過；內容真的不同的原生值仍保留成獨立標籤。
+    wav = root / "downgraded.wav"
+    pcm_file(wav)
+    info = b"INFO" + chunk(b"IPRD", b"Carmen?Fantasie\0", "<") + chunk(b"IART", b"Anne?Sophie Mutter\0", "<")
+    info += chunk(b"INAM", b"Legende en sol mineur, op. 17\0", "<") + chunk(b"IGNR", b"Classical\0", "<")
+    add_chunks(wav, (b"LIST", info), (b"id3 ", downgrade_id3()))
+    out = root / "downgraded.flac"
+    warnings = run(wav, out)["warnings"]
+    assert DOWNGRADED in warnings and DISAGREE in warnings, warnings
+    check(out, DOWNGRADE_SOURCE | {"RIFF INFO:GENRE": ["Classical"]})
+
+    aiff = root / "downgraded.aiff"
+    pcm_file(aiff)
+    add_chunks(aiff, (b"NAME", b"Legende en sol mineur, op. 17"), (b"AUTH", b"Anne?Sophie Mutter"),
+               (b"ID3 ", downgrade_id3()))
+    out = root / "downgraded-aiff.flac"
+    warnings = run(aiff, out)["warnings"]
+    assert DOWNGRADED in warnings and DISAGREE not in warnings, warnings
+    check(out, DOWNGRADE_SOURCE)
+
+    wav = root / "info-only.wav"
+    pcm_file(wav)
+    info = b"INFO" + chunk(b"IPRD", b"Carmen?Fantasie\0", "<") + chunk(b"INAM", b"Legende en sol mineur, op. 17\0", "<")
+    add_chunks(wav, (b"LIST", info))
+    out = root / "info-only.flac"
+    warnings = run(wav, out)["warnings"]
+    assert DOWNGRADED not in warnings, warnings
+    check(out, {"ALBUM": ["Carmen?Fantasie"], "TITLE": ["Legende en sol mineur, op. 17"]})
 
     wav = root / "v22.wav"
     pcm_file(wav)

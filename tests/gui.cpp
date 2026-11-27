@@ -25,6 +25,8 @@
 #include <QPushButton>
 #include <QScreen>
 #include <QSpinBox>
+#include <QStandardPaths>
+#include <QStatusBar>
 #include <QStyle>
 #include <QStyleHints>
 #include <QStyleOptionComboBox>
@@ -135,7 +137,9 @@ void checkLayout(QWidget& page)
 
 void checkDialogs(StudioWindow& window, Language lang)
 {
-    auto* menu = window.menuBar()->actions().front()->menu();
+    const auto menus = window.menuBar()->actions();
+    require(menus.size() == 2 && menus.front()->menu()->title() == translated("&File"), u"File menu was not retranslated"_s);
+    auto* menu = menus.last()->menu();
     require(menu->title() == translated("&Help"), u"Help menu was not retranslated"_s);
     QTimer::singleShot(0, &window, [&] {
         auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
@@ -214,10 +218,89 @@ void createWave(const QString& path, quint32 frames = 48000)
     require(stream.status() == QDataStream::Ok, u"Write PCM fixture"_s);
 }
 
+void checkAudioPickers(StudioWindow& window, QSettings& prefs, const QString& folder)
+{
+    const auto sourceFolder = QDir(folder).filePath(u"音樂 日本語"_s);
+    const auto filesFolder = QDir(folder).filePath(u"其他音樂"_s);
+    require(QDir().mkpath(sourceFolder) && QDir().mkpath(filesFolder), u"Create audio picker directories"_s);
+    const auto singleAudio = QDir(sourceFolder).filePath(u"選取測試.wav"_s);
+    createWave(singleAudio, 1000);
+    createWave(QDir(filesFolder).filePath(u"測試 一.wav"_s), 1000);
+    createWave(QDir(filesFolder).filePath(u"測試 二.wav"_s), 1000);
+
+    const auto open = [&](QPushButton* trigger, QFileDialog::FileMode mode, const QString& expected,
+                          const std::function<void(QFileDialog&)>& select = {}) {
+        QTimer::singleShot(0, &window, [&] {
+            auto* dialog = qobject_cast<QFileDialog*>(QApplication::activeModalWidget());
+            require(dialog && dialog->fileMode() == mode && dialog->directory().absolutePath() == QDir(expected).absolutePath(),
+                u"Unexpected audio picker mode or location"_s);
+            if (select) {
+                select(*dialog);
+                static_cast<QDialog*>(dialog)->accept();
+            } else {
+                dialog->reject();
+            }
+        });
+        trigger->click();
+    };
+
+    const auto music = QStandardPaths::writableLocation(QStandardPaths::MusicLocation);
+    const auto first = !music.isEmpty() && QDir(music).exists() ? music : QDir::homePath();
+    auto* addFolder = button(window, "Add folder…");
+    prefs.setValue(u"source-folder"_s, QDir(folder).filePath(u"missing"_s));
+    open(addFolder, QFileDialog::Directory, first, [&](QFileDialog& dialog) {
+        dialog.setDirectory(folder);
+        dialog.selectFile(sourceFolder);
+    });
+    auto* clear = button(window, "Clear queue");
+    until([&] { return clear->isEnabled(); }, u"Selected folder did not populate the queue"_s);
+    clear->click();
+
+    open(button(window, "Add files…"), QFileDialog::ExistingFiles, sourceFolder, [&](QFileDialog& dialog) {
+        require(dialog.selectedNameFilter() == translated("Audio files (*.wav *.flac *.aif *.aiff *.aifc)"),
+            u"Batch audio filter missing"_s);
+        dialog.setDirectory(filesFolder);
+        auto* filenames = dialog.findChild<QLineEdit*>(u"fileNameEdit"_s);
+        require(filenames != nullptr, u"Find multi-file name input"_s);
+        filenames->setText(u"\"測試 一.wav\" \"測試 二.wav\""_s);
+    });
+    auto* queue = named<QTableWidget>(window, translated("Conversion queue"), &QWidget::accessibleName);
+    until([&] { return clear->isEnabled() && queue->rowCount() == 2; }, u"Both selected files must enter the queue"_s);
+    open(addFolder, QFileDialog::Directory, filesFolder);
+    open(button(window, "Add files…"), QFileDialog::ExistingFiles, filesFolder);
+    require(prefs.value(u"source-folder"_s).toString() == filesFolder && queue->rowCount() == 2,
+        u"Cancel changed the remembered source folder or queue"_s);
+    clear->click();
+
+    auto* output = named<QLineEdit>(window, translated("Output folder"), &QWidget::accessibleName);
+    output->setText(QDir::toNativeSeparators(folder));
+    open(button(window, "Choose folder…"), QFileDialog::Directory, folder);
+    require(output->text() == QDir::toNativeSeparators(folder), u"Cancel changed the output folder"_s);
+    output->clear();
+
+    auto* tabs = window.findChild<QTabWidget*>();
+    const auto currentTab = tabs->currentIndex();
+    auto* input = named<QLineEdit>(window, translated("Choose audio to verify"), &QWidget::accessibleName);
+    for (int i = 0; i < tabs->count(); ++i) {
+        if (tabs->widget(i)->isAncestorOf(input)) {
+            tabs->setCurrentIndex(i);
+            break;
+        }
+    }
+    auto* browse = input->parentWidget()->findChild<QPushButton*>();
+    input->setText(QDir::toNativeSeparators(singleAudio));
+    open(browse, QFileDialog::ExistingFile, sourceFolder);
+    require(input->text() == QDir::toNativeSeparators(singleAudio), u"Cancel changed the audio input"_s);
+    input->clear();
+    open(browse, QFileDialog::ExistingFile, filesFolder);
+    tabs->setCurrentIndex(currentTab);
+}
+
 void checkActiveWork(StudioWindow& window, const QString& folder, const QString& screenshots = {})
 {
     const auto capture = [&](const QString& state) {
         if (!screenshots.isEmpty()) {
+            QCoreApplication::processEvents();
             require(window.grab().save(screenshots + u"-"_s + state + u".png"_s), u"Save GUI screenshot"_s);
         }
     };
@@ -315,10 +398,72 @@ void checkActiveWork(StudioWindow& window, const QString& folder, const QString&
             compression->value() == 8 && verification->text() == QDir::toNativeSeparators(output),
         u"Live translation reset the queue, encoder options or user text"_s);
 }
+void checkCancelAndEmptyState(StudioWindow& window, const QString& folder)
+{
+    auto* queue = named<QTableWidget>(window, translated("Conversion queue"), &QWidget::accessibleName);
+    auto* clear = button(window, "Clear queue");
+    auto* retry = button(window, "Retry failed or canceled");
+    auto* progress = named<QProgressBar>(window, translated("File progress"), &QWidget::accessibleName);
+    window.findChild<QTabWidget*>()->setCurrentIndex(0);
+    clear->click();
+    QCoreApplication::processEvents();
+    require(!queue->isVisible() && retry->isHidden() && !progress->isVisible(),
+        u"Empty queue must show guidance and hide retry and progress"_s);
+    int guidance = 0;
+    for (auto* shortcut : window.findChildren<QPushButton*>()) {
+        guidance += shortcut->isVisible() && (shortcut->text() == translated("Add files…") ||
+                                              shortcut->text() == translated("Add folder…"));
+    }
+    require(guidance == 4, u"Empty state must offer add buttons beside the toolbar"_s);
+
+    const auto input = folder + u"/取消測試.wav"_s;
+    createWave(input, 16000000U);
+    named<QLineEdit>(window, translated("Output folder"), &QWidget::accessibleName)->setText(QDir::toNativeSeparators(folder));
+    QMimeData files;
+    files.setUrls({QUrl::fromLocalFile(input)});
+    QDragEnterEvent enter(QPointF(100, 100), Qt::CopyAction, &files, Qt::LeftButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(&window, &enter);
+    require(enter.isAccepted(), u"Drag into empty queue was rejected"_s);
+    QDropEvent drop(QPointF(100, 100), Qt::CopyAction, &files, Qt::LeftButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(&window, &drop);
+    auto* start = button(window, "Start conversion");
+    QElapsedTimer loading;
+    loading.start();
+    while (!start->isEnabled() && loading.elapsed() < 15000) {
+        QCoreApplication::processEvents();
+        QThread::msleep(5);
+    }
+    require(start->isEnabled(), u"Load cancel fixture: "_s + window.statusBar()->currentMessage());
+    require(window.statusBar()->currentMessage() == u"Added 1 audio file."_s,
+        u"English singular form: "_s + window.statusBar()->currentMessage());
+    require(queue->isVisible() && !progress->isVisible(), u"Queue must replace guidance before the batch starts"_s);
+    QDropEvent again(QPointF(100, 100), Qt::CopyAction, &files, Qt::LeftButton, Qt::NoModifier);
+    QCoreApplication::sendEvent(&window, &enter);
+    QCoreApplication::sendEvent(&window, &again);
+    const auto skipped = QCoreApplication::translate("StudioWindow", "Added %n audio file(s) · Duplicates skipped: %1",
+        nullptr, 0).arg(1);
+    until([&] { return window.statusBar()->currentMessage() == skipped; }, u"Duplicate drop must be reported"_s);
+    until([start] { return start->isEnabled(); }, u"Finish duplicate scan"_s);
+    require(queue->rowCount() == 1, u"Duplicate drop changed the queue"_s);
+    start->click();
+    until([progress] { return progress->isVisible() && progress->value() > 0; }, u"Batch progress did not appear"_s);
+    auto* stop = button(window, "Cancel current operation");
+    stop->click();
+    until([stop] { return stop->isHidden(); }, u"Finish canceled batch"_s);
+    require(queue->item(0, 1)->text() == translated("Canceled") && retry->isVisible() && retry->isEnabled() &&
+            !QFile::exists(folder + u"/取消測試.flac"_s),
+        u"Cancel must mark the row, keep no output and offer retry"_s);
+    clear->click();
+    QCoreApplication::processEvents();
+    require(!queue->isVisible() && retry->isHidden(), u"Clearing must restore the empty state"_s);
+}
 } // namespace
 
 int main(int argc, char** argv)
 {
+    const bool nativePickerPreview = argc == 2 && QByteArrayView(argv[1]) == "--native-picker-preview";
+    // 讓 Qt 對話方塊在測試程序內可由事件迴圈操作。正式程式使用 Windows 資料夾選取器。
+    QCoreApplication::setAttribute(Qt::AA_DontUseNativeDialogs, !nativePickerPreview);
     QApplication app(argc, argv);
     QCoreApplication::setApplicationName(u"FLAC Studio"_s);
     QCoreApplication::setApplicationVersion(QStringLiteral(STUDIO_VERSION));
@@ -335,6 +480,16 @@ int main(int argc, char** argv)
     QTemporaryDir temp;
     require(temp.isValid(), u"Temporary test directory"_s);
     const auto configPath = temp.filePath(u"settings.ini"_s);
+    if (nativePickerPreview) {
+        QSettings prefs(configPath, QSettings::IniFormat);
+        prefs.setValue(u"source-folder"_s, temp.path());
+        studio::Translators translations;
+        require(translations.select(Language::chinese), u"Load preview language"_s);
+        StudioWindow window(translations, prefs);
+        window.setWindowTitle(u"FLAC Studio - 音訊選取器測試"_s);
+        window.show();
+        return app.exec();
+    }
     {
         QSettings prefs(configPath, QSettings::IniFormat);
         studio::Translators translations;
@@ -375,9 +530,11 @@ int main(int argc, char** argv)
         }
 
         if (qEnvironmentVariable("QT_SCALE_FACTOR") == u"1") {
+            checkAudioPickers(window, prefs, temp.path());
             const auto screenshots = qEnvironmentVariable("STUDIO_GUI_SCREENSHOTS");
             if (screenshots.isEmpty()) {
                 checkActiveWork(window, temp.path());
+                checkCancelAndEmptyState(window, temp.path());
             } else {
                 require(QDir().mkpath(screenshots), u"Create screenshot directory"_s);
                 window.resize(1090, 720);
@@ -385,11 +542,19 @@ int main(int argc, char** argv)
                     QTemporaryDir audio(QDir(screenshots).filePath(u"audio-XXXXXX"_s));
                     require(audio.isValid(), u"Screenshot audio directory"_s);
                     language->setCurrentIndex(int(lang));
-                    theme->setCurrentIndex(lang == Language::japanese ? 2 : 1);
+                    theme->setCurrentIndex(lang == Language::chinese ? 1 : 2);
                     button(window, "Clear queue")->click();
                     named<QLineEdit>(window, translated("Output folder"), &QWidget::accessibleName)->clear();
                     QCoreApplication::processEvents();
                     checkActiveWork(window, audio.path(), QDir(screenshots).filePath(studio::languageTag(lang)));
+                    language->setCurrentIndex(int(lang));
+                    for (int i = 1; i < tabs->count(); ++i) {
+                        tabs->setCurrentIndex(i);
+                        QCoreApplication::processEvents();
+                        require(window.grab().save(QDir(screenshots).filePath(u"%1-tab%2.png"_s
+                            .arg(studio::languageTag(lang)).arg(i))), u"Save page screenshot"_s);
+                    }
+                    tabs->setCurrentIndex(0);
                 }
             }
         }
@@ -407,6 +572,8 @@ int main(int argc, char** argv)
                 restarted.findChild<QTabWidget*>()->tabText(5) == u"環境設定",
             u"Language did not survive constructing a fresh window and settings"_s);
         if (qEnvironmentVariable("QT_SCALE_FACTOR") == u"1") {
+            require(prefs.value(u"source-folder"_s).toString() == temp.filePath(u"其他音樂"_s),
+                u"Source folder was not stored across windows"_s);
             const auto* queue = named<QTableWidget>(restarted, translated("Conversion queue"), &QWidget::accessibleName);
             require(!queue->isColumnHidden(5) && queue->columnWidth(5) == 130,
                 u"Queue column settings did not survive restart"_s);

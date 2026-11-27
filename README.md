@@ -2,19 +2,19 @@
 
 FLAC Studio 是 Windows 11 x64 的無損音訊轉檔工具。以 C++23、Qt Widgets 6.12.1 與 libFLAC 1.5.0 建置，桌面介面與命令列工具共用轉檔及驗證核心。支援繁體中文、日文及英文。
 
-## 下載 v0.1.1
+## 下載 v0.1.2
 
-- [Windows x64 Portable ZIP](https://github.com/Kaido-MSVC/FLAC-Studio/releases/download/v0.1.1/FLAC-Studio-0.1.1-Windows-x64-Portable.zip)
-- [Windows x64 MSI](https://github.com/Kaido-MSVC/FLAC-Studio/releases/download/v0.1.1/FLAC-Studio-0.1.1-Windows-x64.msi)
-- [原始碼 ZIP](https://github.com/Kaido-MSVC/FLAC-Studio/releases/download/v0.1.1/FLAC-Studio-0.1.1-Source.zip)
-- [SHA-256 清單](https://github.com/Kaido-MSVC/FLAC-Studio/releases/download/v0.1.1/SHA256SUMS.txt)
+- [Windows x64 Portable ZIP](https://github.com/Kaido-MSVC/FLAC-Studio/releases/download/v0.1.2/FLAC-Studio-0.1.2-Windows-x64-Portable.zip)
+- [Windows x64 MSI](https://github.com/Kaido-MSVC/FLAC-Studio/releases/download/v0.1.2/FLAC-Studio-0.1.2-Windows-x64.msi)
+- [原始碼 ZIP](https://github.com/Kaido-MSVC/FLAC-Studio/releases/download/v0.1.2/FLAC-Studio-0.1.2-Source.zip)
+- [SHA-256 清單](https://github.com/Kaido-MSVC/FLAC-Studio/releases/download/v0.1.2/SHA256SUMS.txt)
 
-MSI 與兩支應用程式均未簽章。對應的第三方原始碼封存與發布說明見 [v0.1.1 正式發布頁](https://github.com/Kaido-MSVC/FLAC-Studio/releases/tag/v0.1.1)。
+MSI 與兩支應用程式均未簽章。對應的第三方原始碼封存與發布說明見 [v0.1.2 正式發布頁](https://github.com/Kaido-MSVC/FLAC-Studio/releases/tag/v0.1.2)。
 
 下載後可在 PowerShell 執行下列指令，將結果與 `SHA256SUMS.txt` 中同名檔案的值相比。
 
 ```powershell
-Get-FileHash -Algorithm SHA256 -LiteralPath ./FLAC-Studio-0.1.1-Windows-x64-Portable.zip
+Get-FileHash -Algorithm SHA256 -LiteralPath ./FLAC-Studio-0.1.2-Windows-x64-Portable.zip
 ```
 
 ## 使用
@@ -38,12 +38,12 @@ Get-FileHash -Algorithm SHA256 -LiteralPath ./FLAC-Studio-0.1.1-Windows-x64-Port
 同一份 MSI 可開啟三種語言的精靈。直接開啟 MSI 使用英文，繁體中文及日文可透過內嵌的 Windows Installer 語言轉換指定。Windows Installer 的正式 MSI 介面沒有依 Windows 顯示語言自動套用內嵌轉換的設定。
 
 ```powershell
-msiexec.exe /i ".\FLAC-Studio-0.1.1-Windows-x64.msi"
-msiexec.exe /i ".\FLAC-Studio-0.1.1-Windows-x64.msi" TRANSFORMS=:1028
-msiexec.exe /i ".\FLAC-Studio-0.1.1-Windows-x64.msi" TRANSFORMS=:1041
+msiexec.exe /i ".\FLAC-Studio-0.1.2-Windows-x64.msi"
+msiexec.exe /i ".\FLAC-Studio-0.1.2-Windows-x64.msi" TRANSFORMS=:1028
+msiexec.exe /i ".\FLAC-Studio-0.1.2-Windows-x64.msi" TRANSFORMS=:1041
 ```
 
-若已安裝先前的 v0.1.1 候選套件，請先從 Windows「已安裝的應用程式」解除安裝該套件，再開啟本 MSI。精靈的同意選項適用於 FLAC Studio 的 MIT 授權，第三方元件保有各自授權授予的權利。完整原文隨程式安裝。 [Windows Installer 語言轉換](https://learn.microsoft.com/windows/win32/msi/transforms)
+已安裝 v0.1.1 等較舊版本時，直接開啟本 MSI 即可升級，舊版會在同一安裝交易中移除。若已安裝相同版本號的其他套件，請先從 Windows「已安裝的應用程式」解除安裝該套件，再開啟本 MSI。精靈的同意選項適用於 FLAC Studio 的 MIT 授權，第三方元件保有各自授權授予的權利。完整原文隨程式安裝。 [Windows Installer 語言轉換](https://learn.microsoft.com/windows/win32/msi/transforms)
 
 ## CLI
 
@@ -83,7 +83,7 @@ msiexec.exe /i ".\FLAC-Studio-0.1.1-Windows-x64.msi" TRANSFORMS=:1041
 - WAV 可保留可表示的聲道遮罩。FLAC 的自訂聲道遮罩須停用 Streamable Subset。遇到浮點 PCM、未支援的聲道配置或格式會回報失敗。
 - FLAC 重新壓縮保留 Vorbis 標籤、ReplayGain、封面、CUE Sheet、Padding 和 APPLICATION。重新產生 STREAMINFO、MD5 及定位偏移。APPLICATION 區塊如含自訂偏移意義，會原樣保留並提示。未知 FLAC 區塊及無法映射到輸出的附加資訊會有警告。
 - 跨容器保留標題、演出者、專輯、專輯演出者、日期、年份、曲風、作曲者、備註、音軌與碟片編號及總數。支援 MusicBrainz、ISRC、ASIN、BARCODE、CATALOGNUMBER、PUBLISHER、ReplayGain 與可對應的自訂文字。保留 Unicode、多值與重複值。
-- 支援 WAV 的 RIFF INFO／CSET、WAV 與 AIFF／AIFF-C 的 ID3v2.2–2.4、AIFF 的原生文字與 COMT 文字，以及 FLAC 的 Vorbis Comment 和 PICTURE。WAV 與 AIFF 輸出使用 ID3v2.4，並為相容的簡短 ASCII 欄位寫入原生區塊。若兩處文字不一致，標準欄位使用 ID3，原生值放入 `RIFF INFO:` 或 `AIFF TEXT:` 開頭的獨立標籤。
+- 支援 WAV 的 RIFF INFO／CSET、WAV 與 AIFF／AIFF-C 的 ID3v2.2–2.4、AIFF 的原生文字與 COMT 文字，以及 FLAC 的 Vorbis Comment 和 PICTURE。WAV 與 AIFF 輸出使用 ID3v2.4，並為相容的簡短 ASCII 欄位寫入原生區塊。若兩處文字不一致，標準欄位使用 ID3，原生值放入 `RIFF INFO:` 或 `AIFF TEXT:` 開頭的獨立標籤。原生值若只是同欄位 ID3 值的 ASCII 降級版本（去掉重音，無法對應的字元成為 `?`），視為副本略過並顯示警告。只有原生文字、沒有 ID3 時，原生值直接對應到標準欄位。
 - 封面及其他附圖保留原始位元組、類型、MIME 與描述。程式可從常見的 JPEG／PNG 標頭補讀基本尺寸，轉檔過程只讀取標頭。警告、欄位名稱對應及無法跨容器保存的資料見 [中繼資料限制](SECURITY_REVIEW.md#中繼資料保留範圍與限制)。
 - JSON 的 `vorbis_comments` 與 `text_tags` 提供文字預覽，每個輸入最多顯示 128 筆，每筆預覽最多 1,024 個 UTF-16 碼元或 UTF-8 位元組，依來源格式而定。轉檔有獨立的保存上限。
 - 逐樣本比對採每個樣本框的交錯聲道順序。PCM MD5 對齊 FLAC 的帶正負號、小端序 PCM 定義。FLAC Studio PCM SHA-256 先加入 `FLACStudio-PCM-v1` 和一個 NUL，接著加入取樣率、位元深度、聲道數、聲道遮罩（各為 32 位元小端序），最後加入相同的 PCM 位元組。完整檔案雜湊可另用 `Get-FileHash`。

@@ -14,7 +14,7 @@ def run(*args, expected=0, obj=False):
     return json.loads(result.stdout) if obj else result.stdout.decode("utf-8")
 
 
-assert "FLAC Studio 0.1.1" in run("--version")
+assert "FLAC Studio 0.1.2" in run("--version")
 assert "--block-size" in run("--help")
 for language, usage in (("zh-TW", "用法"), ("ja-JP", "使い方"), ("en-US", "Usage")):
     assert usage in run("--lang", language, "--help")

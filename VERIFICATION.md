@@ -1,5 +1,171 @@
 # FLAC Studio 驗收
 
+## v1.0.0 正式發布
+
+- GitHub 上的 [v1.0.0](https://github.com/Kaido-MSVC/FLAC-Studio/releases/tag/v1.0.0) 為 Latest 正式版，非 Pre-release，附件 10 個。
+- 標籤 `v1.0.0` 指向公開來源快照 `b6b24fa8f4d5b631312f97ed5aa77a47e0fca542`，父提交為先前公開的 `37b9bf9`。快照沿用 v0.1.1／v0.1.2 做法：程式、依賴釘選、建置與封裝輸入與建置提交 `7f483e360cbc898c00121ccceed97e8b1cef52af` 完全相同；排除內部需求文件，README 範例路徑改為通用路徑，驗收文件的本機證據連結只保留文字，SECURITY_REVIEW.md 沿用已公開版本。
+- MSI、Portable 與第三方對應原始碼沿用已驗收的檔案，未重新建置或封裝；套件內建的建置提交仍為 `7f483e3`。原始碼 ZIP 依 `package.ps1` 相同的 `git archive` 方式由快照重新匯出（153 個檔案，`SourceRevision` 為 `b6b24fa`），並更新 `SHA256SUMS.txt` 的對應一行。以建置提交匯出的原始碼 ZIP 保留在本機，未公開。
+- 發布後由公開下載網址重新取得 10 個附件，大小與完整 SHA-256 全部與本機及 `SHA256SUMS.txt` 一致，合計 106,940,626 位元組。公開目錄樹、原始碼附件與 GitHub 自動產生的 ZIP 皆為 153 個檔案，內容一致。公開 README 不含本機路徑，公開樹不含內部需求文件。
+- 本文件的更新以獨立文件提交推送到 `main`，不影響 `v1.0.0` 標籤。
+
+## v1.0.0 第四階段最終整合驗收
+
+第一至第三階段已通過人工驗收，功能凍結。第四階段在 `dev/v1.0.0-phase4` 進行，沿用 C++23、MSVC 19.52.37029、Qt 6.12.1、libFLAC 1.5.0、TagLib 2.3.2、utfcpp 4.2.0 與 WiX 7.0.0。正式附件以本機提交 `7f483e360cbc898c00121ccceed97e8b1cef52af` 建置，正式發布見上一節。
+
+### 本階段修正
+
+| 提交 | 修正 | 回歸 |
+| --- | --- | --- |
+| `b6f0341` | CLI 文字錯誤、警告、標籤、路徑與設定檔名稱的控制字元、行分隔及方向覆寫以 `\uXXXX` 顯示。以正式 ce609a2 CLI 重現：profile JSON 的鍵值可把 ESC／BEL／CR 原樣寫入 stderr。`--json` 維持原值。 | [tests/cli.py](tests/cli.py) 新增惡意設定檔案例 |
+| `13389f5` | `readNative` 對實際解析的中繼資料重新套用預檢規則：區塊數、範圍、STREAMINFO、PICTURE 最小長度、Vorbis Comment／PICTURE 驗證器。`metadata.cpp` 的預覽截斷迴圈加下界。來源在兩次讀取間改變時，改為安全回報錯誤。 | 既有 FLAC 編輯、中繼資料與 ASan 回歸 |
+| `13389f5` | MSI 以 `MsiLockPermissionsEx` 對 `INSTALLFOLDER` 套用受保護 DACL `D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FRFX;;;BU)`，自訂位置不再繼承上層可寫入權限。 | ICE、資料表與管理映像（實際安裝待人工驗收） |
+| `f4929d6` | 最終 ACL 複核後，SDDL 加入 `(A;OICI;FRFX;;;OW)`。一般使用者事先建立目標資料夾時，雖然仍是擁有者，但失去隱含的 WRITE_DAC。README 與 Release Notes 註明：自訂位置的上層資料夾須只有系統管理員可寫入。 | 本機暫存區以非提權帳戶實測 OWNER RIGHTS 與上層改名，見下方「安裝資料夾 ACL 最終複核」 |
+| `7f483e3` | Qt 外掛資料夾 `imageformats`、`platforms`、`styles` 套用與 `INSTALLFOLDER` 相同的受保護 DACL（含 OW）。Windows Installer 覆寫既有檔案時沿用原檔的安全描述元，所以 2 個 EXE、5 個 Qt DLL、3 個外掛 DLL、`qt.conf` 與 `BUILD-MANIFEST.json` 各自套用受保護 DACL `D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FRFX;;;BU)(A;;FRFX;;;OW)`。v1.0.0 以前的舊版若安裝在 Program Files 以外，LaunchCondition 拒絕直接升級，要求先解除安裝並清理原資料夾。不修改 C++ 程式碼，不刪除使用者檔案。 | GitHub Actions 新增外掛資料夾寫入、ACL 改寫、同名 DLL 預置、升級阻擋與遺留檔回歸，見下方「GitHub Actions MSI 驗收」 |
+
+### 建置、測試與封裝
+
+| 驗證項目 | 結果 |
+| --- | --- |
+| Release 建置與收據 | `build/v100-phase4-release`，乾淨提交 `7f483e3`，CTest **11/11 通過**。`FLACStudio.exe` SHA-256 `4747041D784EB436DE30354E8DD9EF3640485B88B7BC246ED1CCC0E0310A3A09`，`flac-studio-cli.exe` SHA-256 `8C5A578B117B90CA07D16E7642649FF39BD3C5692AC95174CDCC71B49E048B01`（CLI 與 `13389f5`、`f4929d6` 相同；GUI 因內嵌提交而不同）。 Release 日誌 |
+| AddressSanitizer | 於 `13389f5` 執行，`core_audio`、`cli_workflows`、`metadata_workflows`、`flac_editor_workflows`、`gui_scale_1` **5/5 通過**。`f4929d6`、`7f483e3` 只修改 MSI 與文件，沒有重跑；8 GiB 測試也沒有重跑。 ASan 建置 ASan CTest |
+| 封裝 | 由乾淨提交、建置收據及固定雜湊的對應原始碼封裝，10 個附件全部符合 `SHA256SUMS.txt`。原始碼封裝 154 個檔案，等於 git 追蹤檔案，SourceRevision 為 `7f483e3`。 封裝日誌 |
+| Portable 正式 GUI | 將正式 Portable 解壓後，在只有系統 PATH 的副本執行 GUI 測試：WASAPI 實際傳輸、裝置選擇、格式拒絕、3 種語言、2 種主題、8 個頁面及離線對話方塊均通過。正式 `FLACStudio.exe` 可啟動並正常關閉，Qt 模組全部由 Portable 目錄載入。 GUI 測試 |
+| Portable CLI | `--version` 輸出 `FLAC Studio 1.0.0 · libFLAC 1.5.0 · Qt 6.12.1`，兩個 EXE 的檔案版本與產品版本都是 1.0.0。WAV→FLAC 轉檔、`verify` 的 `pcm_equal` 為 True，`tags` 正常。修正後 CLI 輸出 0 個 ESC／BEL 位元組。 |
+| MSI 管理映像 | `msiexec /a` 結束碼 0。映像與 Portable 共 **115 個檔案，路徑及 SHA-256 差異 0**。 管理映像日誌 |
+| MSI 資料表 | ProductVersion 1.0.0，UpgradeCode `{B5EBE6E2-1E77-44DB-B028-08AF655BE457}` 與 v0.1.2 相同，ProductCode `{70FD9BF1-4B3E-4F97-8B5C-FD5BBF3F4577}`。Upgrade 列偵測舊版升級、拒絕降級、阻擋相同版本重複安裝，並以 `STUDIO_LEGACY_DETECTED` 偵測 1.0.0 以前的版本。LaunchCondition `Installed OR NOT STUDIO_LEGACY_DETECTED OR (STUDIO_PREVIOUS_DIR AND STUDIO_PREVIOUS_DIR ~<< ProgramFiles64Folder)`。執行順序：InstallValidate 1400 → RemoveExistingProducts 1501 → RemoveFiles 3500 → CreateFolders 3700 → InstallFiles 4000。`MsiLockPermissionsEx` 16 列：4 個資料夾（`INSTALLFOLDER`、`imageformats`、`platforms`、`styles`）用 `D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FRFX;;;BU)(A;OICI;FRFX;;;OW)`，12 個檔案用 `D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FRFX;;;BU)(A;;FRFX;;;OW)`，不含 LockPermissions。檔案路徑與 `f4929d6` MSI 完全相同。 |
+
+### 附件
+
+| 附件 | 位元組 | SHA-256 |
+| --- | ---: | --- |
+| FLAC-Studio-1.0.0-x64-Portable.zip | 15,404,678 | `7a878fee844fc951bf834a75c03df5c0c74a9849b92ba45f7f341ce0c62d54c6` |
+| FLAC-Studio-1.0.0-x64.msi | 12,414,976 | `e7c9a5c56e81c928e85b038dc9f187e1e6936a715a6c9285eeb96babfa7a74f5` |
+| FLAC-Studio-1.0.0-Source.zip | 513,478 | `4bbb4af6ade2e384eb8931387a254a4ffff9da94c3485cf825335b9781d26da3` |
+
+原始碼 ZIP 為公開快照 `b6b24fa` 的匯出。建置提交 `7f483e3` 匯出的版本為 519,592 位元組、`1b35c7a41c0211f36f0aede5ffe73f65b8869f7b9d2475fd0cb6e05617c93b6a`，保留在本機未公開。
+
+另含 Qt Base、Qt Translations、Qt Multimedia、TagLib、utfcpp 與 WiX 的對應原始碼及 `SHA256SUMS.txt`，10 個附件合計 **106,940,626 位元組**。第三方對應原始碼的雜湊沒有變動。與 v0.1.2 相比，Portable ZIP 增加 1,849,617 位元組，MSI 增加 1,372,160 位元組。先前的 `ce609a2`、`b6f0341`、`13389f5`、`f4929d6` 附件保留在 `out/FLAC-Studio-1.0.0-<提交>`，均已被本版取代，不可發布。
+
+### 授權與再散布
+
+- Portable 內的 GPL-3.0-only、LGPL-3.0-only、BSL-1.0、MPL-1.1 條文與維護者保存的 SPDX 授權範本相同。授權清冊 50 筆，沒有缺漏檔案。
+- Qt 為動態連結，並附對應原始碼。TagLib（MPL-1.1）與 utfcpp 附原始碼。WiX 7.0.0（MS-RL）附原始碼。不再散布 MSVC 執行階段，使用者需自行安裝 Microsoft Visual C++ v14 x64 可轉散發套件。
+- README、CHANGELOG 與中英文 Release Notes 的版本與說明一致，`zhtw-guard check` 通過。
+- EXE 與 MSI 都沒有程式碼簽章，與先前版本相同。
+
+### 安全審查
+
+採 Full Audit Mode、`quick`、範圍限定。審查來源 `b6f0341`，完成一輪 3 位獵手、一次最終覆蓋複核，每個候選另派一位獨立驗證者。台帳共 14 個單元：6 個已覆蓋、3 個候選、5 個延後。
+
+- **確認 1 項（medium）**：`msi-custom-installfolder-inherited-writable-acl`。每部電腦安裝的 MSI 未設定安裝資料夾 ACL。v0.1.2 安裝在上層資料夾授予 `Authenticated Users:(M)` 的自訂位置時，安裝資料夾會繼承該權限，一般使用者可修改執行檔。`13389f5`、`f4929d6` 與 `7f483e3` 已修正，並在 GitHub Actions（Windows Server 2025）以實際安裝驗證；Windows 11 本機預設位置安裝的 ACL 檢查 PASS。
+- **待驗證 1 項**：`readNative` 預檢後重新讀取（double fetch），只有遠端 SMB 等兩次讀取內容不同的儲存層可觸發。驗證者判定 `13389f5` 修正涵蓋根因。
+- 延後：最終覆蓋複核提出的 libFLAC 重新讀取的預覽、ID3v2／TagLib 影格解析與播放封面解碼；需動態環境的遠端同步 I/O，以及原生驅動與裝置拔除。
+
+官方檔案驗證器因 Windows 缺少 no-follow 與非阻塞開檔保護而無法執行。改以驗證器匯出函式檢查，結構與語意通過。**審查狀態為 `incomplete`，不代表完整安全審查通過。** 安全審查報告 發現細節 待驗證項目
+
+### 安裝資料夾 ACL 最終複核
+
+| 項目 | 結論 | 依據 |
+| --- | --- | --- |
+| OWNER RIGHTS | 一般使用者事先建立的目標資料夾，其擁有者在受保護 DACL 下仍保有隱含的 WRITE_DAC。`f4929d6` 加入 OW 讀取執行 ACE 後，擁有者不能再改寫 DACL。 | 本機暫存區，以非提權帳戶套用相同 SDDL。沒有 OW 時，擁有者以 `icacls /grant` 成功授予 Everyone 完全控制。有 OW 時，結果為 Access is denied。Microsoft 說明：有 OWNER RIGHTS ACE 時，系統忽略擁有者隱含的 READ_CONTROL 與 WRITE_DAC。 |
+| 目錄擁有者 | MSI 建立的資料夾與檔案擁有者為 SYSTEM，不受 OW 影響。SYSTEM 與 Administrators 仍有明確的完全控制。 | 維護者測試主機上 v0.1.2 每部電腦安裝的 105 個檔案及資料夾擁有者都是 `NT AUTHORITY\SYSTEM`。 |
+| 上層目錄 | 安裝資料夾的 ACL 無法阻止上層路徑被替換。若一般使用者對任一上層資料夾有刪除權限，或對其上一層有刪除子項權限，就能把上層資料夾改名後重建同名路徑。不修改上層權限、不增加自訂動作，所以改在 README 與 Release Notes 要求：自訂位置的上層資料夾須只有系統管理員可寫入。預設的 `%ProgramFiles%` 不受影響。 | 暫存區實測：只有修改權限（沒有刪除子項權限）的使用者，仍可改名上層資料夾並重建原路徑，子資料夾的受保護 ACL 不會阻擋。 |
+| 舊版升級後的檔案 | RemoveExistingProducts（1501）在 CreateFolders（3700）與 InstallFiles（4000）之前移除 v0.1.2，新檔案在受保護的資料夾中建立並繼承新權限。程式不會寫入安裝資料夾，一般升級不會留下遺留檔。非 MSI 安裝的遺留檔，或使用者自建的子資料夾，不會被刪除，它們的權限只能在實際安裝時確認。 | Microsoft LockPermissions 說明：未列出的物件取代既有物件時，會沿用被取代物件的安全設定。因此舊版必須在安裝檔案前移除，目前的排程符合這個要求。 |
+
+人工驗收步驟與唯讀 ACL 檢查腳本：MSI 人工驗收步驟、Test-StudioInstallAcl.ps1。腳本已唯讀驗證：對 Program Files 以外的 v0.1.2 安裝正確列出未保護 DACL、Authenticated Users 修改權限與上層路徑問題；對 `C:\Program Files` 下的安裝，上層路徑檢查通過。
+
+### GitHub Actions MSI 驗收（Windows Server 2025）
+
+- 在私人測試儲存庫以 `workflow_dispatch` 觸發。正式候選 `7f483e3` 為 執行 47093534727；先前 `f4929d6` 候選為 執行 47088738071，結果保留在下方「`f4929d6` 候選的結果」。
+- 儲存庫只含工作流程、驗收腳本與候選 MSI，不含 v1.0.0 原始碼，也沒有推送公開儲存庫。
+- 受測 MSI 的 SHA-256 為 `e7c9a5c56e81c928e85b038dc9f187e1e6936a715a6c9285eeb96babfa7a74f5`，與本機候選相同，執行前由工作流程核對。
+- 修正前在 `trial-plugin-acl` 分支用非正式試作 MSI 跑過兩次（47092052343、47092656753），用來確認修正方向，不作為驗收依據。第一次證實：外掛資料夾鎖定後，事先放入的同名 `qjpeg.dll` 被覆寫內容，但仍保留 tester 擁有者與可寫入權限（FAIL），因此加入檔案層級鎖定。
+- v0.1.2 MSI 由公開 Release 下載，並核對 SHA-256 `6586832a…cd319a`。
+- 環境：
+  - `windows-2025` hosted runner，映像 win25-vs2026 20261123.321.1。
+  - Windows Server 2025 Datacenter 10.0.26100，msi.dll 5.0.26100.33822，EnableLUA=1。
+  - 已預裝 VC++ v14 x64 14.52.37029。
+- 每個情境使用獨立的乾淨 VM。另建立非系統管理員帳戶 `tester`，以 `Start-Process -Credential` 實際執行寫入與 ACL 改寫。
+- 新裝的 DLL、外掛資料夾或其權限只要能被 tester 改寫，即判定為 FAIL；只有拒絕存取才算 PASS，路徑或參數錯誤不算。
+- `7f483e3` 候選 6 個情境全部成功，**FAIL 0 項，RISK 共 8 項**（自訂位置 2、事先建立的資料夾 1、舊版在 Program Files 以外 5），全部是文件註明的限制：上層路徑可被替換，以及未清理即重新安裝時的非 MSI 遺留項目。先前 `f4929d6` 候選的 RISK 共 7 項。
+
+| 情境 | PASS | RISK | INFO | 重點 |
+| --- | ---: | ---: | ---: | --- |
+| 全新安裝（預設位置） | 30 | 0 | 1 | 安裝資料夾與 3 個外掛資料夾受保護；tester 在外掛資料夾建立 DLL、改寫外掛資料夾與 DLL 的 ACL、改寫 `qjpeg.dll`／`qwindows.dll`／`qmodernwindowsstyle.dll`／`Qt6Core.dll`、建立 Qt 會掃描的 `multimedia` 資料夾全部遭拒；CLI 轉檔 PCM 一致；GUI 啟動，Qt 模組全部來自安裝資料夾 |
+| 自訂位置與上層資料夾 | 51 | 2 | 1 | 安裝資料夾與外掛項目全部受保護；只有上層 `C:\Apps` 可被改名並重建（RISK，文件已註明） |
+| OWNER RIGHTS、事先建立的資料夾與同名 DLL | 31 | 1 | 3 | tester 事先建立 `imageformats`、授予自己完全控制並放入假 `qjpeg.dll`，再建立 `platforms`。安裝後兩個資料夾仍由 tester 擁有，但 DACL 已改為受保護，tester 的 ACE 消失；`qjpeg.dll` 雜湊符合清單，擁有者 SYSTEM，DACL `D:P(OW/SY/BA/BU)`；tester 改寫均遭拒。只有上層 RISK |
+| v0.1.2 升級（Program Files 之下） | 35 | 0 | 1 | 允許升級，沿用原位置，舊版移除，外掛 DLL 擁有者 SYSTEM 且受保護 |
+| v0.1.2 在 Program Files 以外：升級阻擋、遺留檔與重新安裝 | 51 | 5 | 4 | 見下方 |
+| 相同版本、降級、修復、解除安裝 | 12 | 0 | 2 | 相同版本與降級被阻擋（1603），修復恢復 `qwindows.dll`。修復前把安裝資料夾改成 Authenticated Users 可修改後，149 個資料檔變成可寫入（INFO，修復不還原），但 EXE、DLL、`qt.conf`、清單與外掛資料夾都不受影響，tester 改寫 `qwindows.dll` 與在 `imageformats` 建立 DLL 均遭拒。解除安裝全部移除 |
+
+**舊版在 Program Files 以外**：
+- 安裝程式能可靠判斷舊版的登記位置，但無法在不新增自訂動作的情況下，可靠判斷資料夾內有沒有不可信的檔案或異常權限，例如版本號較高的同名 DLL 會被 Windows Installer 保留。因此改為：1.0.0 以前的舊版只要不在 `ProgramFiles64Folder` 之下，就拒絕直接升級。
+- 實測：tester 在 v0.1.2 資料夾放入 `planted.dll`、`imageformats\qjpeg.dll`、`imageformats\tester-extra\planted.txt`、`multimedia\planted.dll`。升級結束碼 1603，記錄有拒絕訊息；v0.1.2 仍安裝、候選版未安裝；4 個遺留檔全部存在且內容不變（安裝程式不刪除使用者檔案）。
+- 依訊息解除安裝 v0.1.2 後，遺留檔保留。若未清理就安裝到同一資料夾：MSI 安裝的項目全部受保護，覆寫的 `qjpeg.dll` 擁有者為 SYSTEM，ACL 檢查沒有 FAIL；`planted.dll`、`tester-extra`、`multimedia` 仍可被 tester 修改（RISK 3 項加 ACL 列出 1 項）。`multimedia` 是 Qt 會掃描的外掛資料夾，這就是必須先清理的原因。
+- 依說明解除安裝、刪除整個資料夾再全新安裝後，安裝資料夾與所有檔案通過，只剩上層 `C:\Apps` RISK。
+
+**其他會載入 DLL 的子資料夾**：
+- 安裝內容中有 DLL 的資料夾只有根目錄與 `imageformats`、`platforms`、`styles`。
+- 以 `QT_DEBUG_PLUGINS=1` 追蹤正式 GUI 與 GUI 測試：Qt 另外會掃描 `accessiblebridge`、`iconengines`、`multimedia`、`platformthemes`，這些資料夾不在安裝內容中。安裝資料夾受保護後，一般使用者無法建立它們（實測 `multimedia` 遭拒）。ACL 檢查腳本現在會把清單以外的資料夾列為 FAIL，即使它是空的。CLI 不載入 Qt 外掛。
+- `licenses`、`docs` 只有文字檔，不載入程式碼。
+
+證據：
+- `7f483e3` 的 7 個 Artifacts 保存到 2027-01-02，本機副本：驗收報告、全部證據。
+
+#### `f4929d6` 候選的結果（已被取代）
+
+| 情境 | PASS | RISK | INFO | 重點 |
+| --- | ---: | ---: | ---: | --- |
+| 全新安裝（預設位置） | 16 | 0 | 1 | 受保護 DACL；tester 寫入、改 ACL、刪除、改名、在外掛資料夾建立子資料夾全部遭拒；CLI 轉檔 PCM 一致（系統管理員與 tester）；GUI 啟動，標題 FLAC Studio，Qt 模組全部來自安裝資料夾 |
+| 自訂位置與上層資料夾 | 23 | 2 | 1 | 安裝資料夾受保護；上層 `C:\Apps`（Authenticated Users 修改）可被 tester 改名並重建原路徑，實測成立（RISK，文件已註明）；`Program Files\Custom` 全部通過 |
+| OWNER RIGHTS 與事先建立的資料夾 | 13 | 1 | 3 | 對照組沒有 OW 時，擁有者可改寫 DACL；候選 MSI 安裝後，擁有者仍是 tester，但 `icacls /grant` 遭拒 |
+| v0.1.2 升級（無遺留檔） | 17 | 1 | 2 | 沿用原位置，舊版移除，安裝資料夾與全部檔案受保護；只有上層 RISK |
+| v0.1.2 升級（含遺留檔）與解除安裝 | 8 | 3 | 5 | 見下方發現 |
+| 相同版本、降級、修復、解除安裝 | 10 | 0 | 2 | 重新執行相同 MSI 進入維護模式（結束碼 0）。相同版本、不同 ProductCode 被阻擋（1603，STUDIO_SAME_VERSION）。降級被阻擋（1603）。修復恢復被刪除的 `qwindows.dll`。解除安裝移除資料夾、捷徑、ARP 與 HKLM 設定 |
+
+**升級遺留檔的發現**：
+- v0.1.2 沒有 `imageformats` 資料夾，v1.0.0 新增它作為 Qt 影像外掛資料夾（`qt.conf` 的 `Plugins = .`）。
+- 若一般使用者在升級前，於可寫入的 v0.1.2 資料夾預先建立 `imageformats` 或放入檔案，升級後：
+  - 這些項目仍由 tester 擁有，並保留舊的繼承權限（Authenticated Users 修改）。
+  - MSI 新裝入該資料夾的 `qjpeg.dll` 也繼承可寫入權限。
+  - tester 仍可修改遺留的 `planted.dll`。
+- 這證實 `MsiLockPermissionsEx` 只設定 `INSTALLFOLDER` 本身，不重新套用到既有子項。
+- 前提是舊版資料夾原本就可被一般使用者寫入（已確認的 v0.1.2 問題），且攻擊者在升級前動手。乾淨升級不受影響。
+- 處置：已由 `7f483e3` 修正（外掛資料夾與程式檔鎖定、舊版位置升級阻擋），並以上方回歸驗證。
+- 修復（`/fa`）不會還原被改動的資料夾 ACL（INFO）。
+- 證據：驗收報告、全部證據。
+
+### Windows 11 本機 MSI 安裝與 ACL 人工驗收
+
+由擁有者在 Windows 11 本機安裝正式候選 MSI（`e7c9a5c56e81c928e85b038dc9f187e1e6936a715a6c9285eeb96babfa7a74f5`，提交 `7f483e3`）到 `C:\Program Files\FLAC Studio`，以 Test-StudioInstallAcl.ps1 檢查，結果 **PASS**：
+
+- 安裝根目錄及 `imageformats`、`platforms`、`styles` 的 ACL 全部通過（受保護 DACL、預期 ACE、沒有多出的 ACE）。
+- 166 個項目沒有一般主體的寫入類權限，所有子項擁有者符合要求。
+- 上層資料夾權限安全。
+- 實際安裝檔案 115 個，清單版本 1.0.0，建置提交 `7f483e360cbc898c00121ccceed97e8b1cef52af`。
+
+這項本機驗收涵蓋預設位置的安裝與 ACL。Windows 11 上的升級、修復、解除安裝、一般使用者寫入嘗試與舊版位置阻擋，沿用 GitHub Actions（Windows Server 2025）的結果，沒有在 Windows 11 另外實測。
+
+Windows Server 2025 的結果**不等同 Windows 11 完整桌面驗收**：伺服器的 `C:\` 預設 ACL、Explorer、捷徑互動、WASAPI 與 UI 精靈都與 Windows 11 不同。這次只用 `/qn` 靜默安裝，沒有測試精靈畫面、桌面捷徑選項與完成後啟動選項。GUI 只驗證啟動及主視窗，沒有驗證播放。
+
+### 發布前最後確認
+
+- `out/FLAC-Studio-1.0.0` 的 9 個附件全部符合 `SHA256SUMS.txt`，沒有未列入的檔案。
+- 建置提交匯出的原始碼 ZIP：154 個檔案，與提交 `7f483e3` 的 git 追蹤檔案一一對應，內容相同；唯一差異是 `cmake/SourceRevision.txt`，由 `.gitattributes` 的 `export-subst` 寫入提交雜湊，屬設計行為。正式發布改用公開快照的匯出，見「v1.0.0 正式發布」。
+- Portable 與 MSI 內的 README、README.en、LICENSE、THIRD_PARTY_NOTICES 與 `docs/RELEASE-NOTES-1.0.0.md` 與提交內容相同。中英文發布說明各 9 項，內容對應。
+- 確認當時 `dev/v1.0.0-phase4` 沒有推送到公開儲存庫，本機與遠端都沒有 `v1*` 標籤，也沒有 v1.0.0 Release。開發分支至今仍未公開。
+
+### 剩餘限制與人工驗收
+
+- **Windows 11 只驗收了預設位置的安裝與 ACL**（PASS）。升級、相同版本、降級、修復、解除安裝、一般使用者寫入嘗試與舊版位置阻擋，只在 Windows Server 2025 hosted runner 以靜默模式驗證。
+- **安全審查狀態仍為 `incomplete`**，不代表完整安全審查通過。官方檔案驗證器未能在 Windows 執行，`quick` 設定有 5 個延後單元，`readNative` 項目仍為待驗證。
+- 原始碼 ZIP 與 `v1.0.0` 標籤內的 `VERIFICATION.md` 是 `7f483e3` 時的版本（公開時清理本機連結），不含之後補入的驗收與發布結果；完整紀錄在 `main` 的文件提交。
+- 舊版在 Program Files 以外時拒絕直接升級；但系統管理員若自行解除安裝後未清理，就安裝到同一資料夾，非 MSI 的遺留檔與資料夾（例如 Qt 會掃描的 `multimedia`）保留原權限，MSI 不刪除也不修正。說明文件要求先刪除或確認資料夾乾淨。
+- 自訂位置的上層路徑由系統管理員負責，安裝程式不檢查也不修改。
+- 安裝到一般使用者事先建立的資料夾時，12 個程式與設定檔及 3 個外掛資料夾會被鎖定，但其他同名資料檔（例如授權文字）覆寫後沿用原權限，額外放入的檔案也不會被清除。
+- 實體音訊裝置拔除、遠端共用資料夾及第三方驅動未做動態驗證。
+- 執行檔與 MSI 未簽章。
+
 ## v1.0.0 第三階段音訊播放
 
 使用者確認第二階段人工驗收通過。第二階段與 GUI 修正已建立本機回復提交 `0aa5d3a75a1e0d2f293d875660816cb3eca2fa9c`，並由該提交建立 `dev/v1.0.0-phase3`。第三階段本機候選版採用 C++23、MSVC 19.52.37029、Qt 6.12.1、libFLAC 1.5.0、TagLib 2.3.2 與 utfcpp 4.2.0。

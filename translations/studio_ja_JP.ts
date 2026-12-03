@@ -4,6 +4,38 @@
 <context>
     <name>StudioCli</name>
     <message>
+        <source>Tag values must use KEY=VALUE.</source>
+        <translation>タグの値は KEY=VALUE 形式で指定してください。</translation>
+    </message>
+    <message>
+        <source>Specify at least one tag change.</source>
+        <translation>タグの変更を少なくとも1件指定してください。</translation>
+    </message>
+    <message>
+        <source>The picture index is out of range.</source>
+        <translation>画像番号が範囲外です。</translation>
+    </message>
+    <message>
+        <source>Set a FLAC tag. Repeat the key for multiple values.</source>
+        <translation>FLAC タグを設定します。複数の値には同じキーを繰り返し指定してください。</translation>
+    </message>
+    <message>
+        <source>Append a value to a FLAC tag.</source>
+        <translation>FLAC タグに値を追加します。</translation>
+    </message>
+    <message>
+        <source>Remove all values of a FLAC tag.</source>
+        <translation>指定した FLAC タグのすべての値を削除します。</translation>
+    </message>
+    <message>
+        <source>FLAC picture type (0–20).</source>
+        <translation>FLAC 画像の種類（0～20）。</translation>
+    </message>
+    <message>
+        <source>Description for an imported FLAC picture.</source>
+        <translation>取り込む FLAC 画像の説明。</translation>
+    </message>
+    <message>
         <source>--%1 requires true or false.</source>
         <translation>--%1 には true または false を指定してください。</translation>
     </message>
@@ -48,19 +80,19 @@ File size %5 bytes, channel mask 0x%6
         </translation>
     </message>
     <message>
-        <source>--format requires flac, wav, or aiff.</source>
-        <translation>--format には flac、wav、aiff のいずれかを指定してください。</translation>
+        <source>--format requires flac, wav, auto, rf64, bw64, or aiff.</source>
+        <translation>--format には flac、wav、auto、rf64、bw64、aiff のいずれかを指定してください。</translation>
     </message>
     <message>
         <source>FLAC Studio lossless audio tool
-  convert &lt;source&gt; &lt;output.wav|.flac|.aiff&gt;
+  convert &lt;source&gt; &lt;output.wav|.rf64|.bw64|.flac|.aiff&gt;
   info &lt;audio&gt;
   verify &lt;audio&gt; [comparison audio]
   batch &lt;file or folder&gt;... --output-dir &lt;folder&gt;
   benchmark &lt;audio&gt; [--levels 0,5,8 | --candidate profile.json | --search]
   profile-save &lt;profile.json&gt;</source>
         <translation>FLAC Studio ロスレス音声ツール
-  convert &lt;入力&gt; &lt;出力.wav|.flac|.aiff&gt;
+  convert &lt;入力&gt; &lt;出力.wav|.rf64|.bw64|.flac|.aiff&gt;
   info &lt;音声&gt;
   verify &lt;音声&gt; [比較音声]
   batch &lt;ファイルまたはフォルダー&gt;... --output-dir &lt;フォルダー&gt;
@@ -72,8 +104,8 @@ File size %5 bytes, channel mask 0x%6
         <translation>同名のファイルがある場合、番号を付けます。</translation>
     </message>
     <message>
-        <source>Batch output format: flac, wav, or aiff.</source>
-        <translation>バッチ出力形式は flac、wav、aiff です。</translation>
+        <source>Output format: flac, wav, auto (WAV or RF64), rf64, bw64, or aiff.</source>
+        <translation>出力形式は flac、wav、auto（WAV または RF64）、rf64、bw64、aiff です。</translation>
     </message>
     <message>
         <source>Batch CPU thread limit. 0 selects automatically.</source>
@@ -246,6 +278,70 @@ File size %5 bytes, channel mask 0x%6
 </context>
 <context>
     <name>StudioCore</name>
+    <message>
+        <source>Playback supports FLAC and integer PCM WAV, RF64 or BW64.</source>
+        <translation>FLAC と整数 PCM の WAV、RF64、BW64 を再生できます。</translation>
+    </message>
+    <message>
+        <source>The FLAC metadata edit is invalid or exceeds a size limit.</source>
+        <translation>FLAC メタデータの編集内容が無効か、サイズの上限を超えています。</translation>
+    </message>
+    <message>
+        <source>Choose a valid JPEG or PNG within the cover size limit.</source>
+        <translation>サイズ上限内の有効な JPEG または PNG を選択してください。</translation>
+    </message>
+    <message>
+        <source>Metadata editing requires native FLAC.</source>
+        <translation>メタデータの編集にはネイティブ FLAC ファイルが必要です。</translation>
+    </message>
+    <message>
+        <source>The selected FLAC picture no longer exists.</source>
+        <translation>選択した FLAC 画像は存在しません。</translation>
+    </message>
+    <message>
+        <source>The FLAC picture does not contain embedded image bytes.</source>
+        <translation>この FLAC 画像項目に埋め込み画像データはありません。</translation>
+    </message>
+    <message>
+        <source>Choose a new .flac file for the edited copy.</source>
+        <translation>編集したコピーには新しい .flac ファイルを指定してください。</translation>
+    </message>
+    <message>
+        <source>The source FLAC metadata changed. Open it again before saving.</source>
+        <translation>元の FLAC メタデータが変更されました。開き直してから保存してください。</translation>
+    </message>
+    <message>
+        <source>The edited FLAC audio bytes differ from the source.</source>
+        <translation>編集後の FLAC の音声データが元のファイルと異なります。</translation>
+    </message>
+    <message>
+        <source>The RF64 or BW64 ds64 chunk is missing or invalid.</source>
+        <translation>RF64 または BW64 の ds64 チャンクが存在しないか、無効です。</translation>
+    </message>
+    <message>
+        <source>BWF or ADM metadata will not be copied.</source>
+        <translation>BWF または ADM のメタデータはコピーされません。</translation>
+    </message>
+    <message>
+        <source>The WAV output exceeds the supported file offset range.</source>
+        <translation>WAV 出力が対応するファイルオフセットの範囲を超えています。</translation>
+    </message>
+    <message>
+        <source>WAV (automatic)</source>
+        <translation>WAV（自動）</translation>
+    </message>
+    <message>
+        <source>The output extension does not match the selected format.</source>
+        <translation>出力拡張子が選択した形式に対応していません。</translation>
+    </message>
+    <message>
+        <source>There is not enough free disk space for the output.</source>
+        <translation>出力を保存するディスクの空き容量が不足しています。</translation>
+    </message>
+    <message>
+        <source>The source exceeds the FLAC STREAMINFO sample count limit.</source>
+        <translation>入力が FLAC STREAMINFO のサンプル数上限を超えています。</translation>
+    </message>
     <message>
         <source>FLAC comments or pictures are malformed or exceed the metadata limits.</source>
         <translation>FLAC のコメントまたは画像が不正か、メタデータの上限を超えています。</translation>
@@ -663,16 +759,16 @@ File size %5 bytes, channel mask 0x%6
         <translation>読み込みに失敗したか、音声ファイルが途中で切れています。</translation>
     </message>
     <message>
-        <source>Supported audio formats are integer PCM WAV, AIFF, AIFF-C (NONE or sowt), and native FLAC.</source>
-        <translation>対応形式は整数 PCM の WAV、AIFF、AIFF-C（NONE または sowt）、およびネイティブ FLAC です。</translation>
+        <source>Supported audio formats are integer PCM WAV, RF64, BW64, AIFF, AIFF-C (NONE or sowt), and native FLAC.</source>
+        <translation>整数 PCM の WAV、RF64、BW64、AIFF、AIFF-C（NONE または sowt）とネイティブ FLAC に対応しています。</translation>
     </message>
     <message>
         <source>Sample rate, bit depth, channel count, or channel order differs.</source>
         <translation>サンプリングレート、ビット深度、チャンネル数、またはチャンネルの順序が異なります。</translation>
     </message>
     <message>
-        <source>The output extension must be .flac, .wav, .aiff, or .aif.</source>
-        <translation>出力の拡張子には .flac、.wav、.aiff、.aif を指定してください。</translation>
+        <source>The output extension must be .flac, .wav, .rf64, .bw64, .aiff, or .aif.</source>
+        <translation>出力拡張子は .flac、.wav、.rf64、.bw64、.aiff、.aif のいずれかにしてください。</translation>
     </message>
     <message>
         <source>The input and output formats must differ, except for FLAC recompression.</source>
@@ -747,12 +843,8 @@ File size %5 bytes, channel mask 0x%6
         <translation>処理が制限時間に達しました。</translation>
     </message>
     <message>
-        <source>The output exceeds the RIFF WAV size limit.</source>
-        <translation>出力が RIFF WAV のサイズ上限を超えています。</translation>
-    </message>
-    <message>
-        <source>The output exceeds the RIFF WAV size limit. RF64 is unsupported.</source>
-        <translation>出力が RIFF WAV のサイズ上限を超えています。RF64 には対応していません。</translation>
+        <source>The output exceeds the RIFF WAV size limit. Choose automatic WAV, RF64, or BW64.</source>
+        <translation>出力が RIFF WAV のサイズ上限を超えています。自動 WAV、RF64、BW64 のいずれかを選択してください。</translation>
     </message>
     <message>
         <source>The output name already exists or conflicts with another queued file.</source>
@@ -933,6 +1025,262 @@ File size %5 bytes, channel mask 0x%6
 </context>
 <context>
     <name>StudioWindow</name>
+    <message>
+        <source>Audio playback</source>
+        <translation>音声再生</translation>
+    </message>
+    <message>
+        <source>Drop one FLAC, WAV, RF64 or BW64 file to play.</source>
+        <translation>再生する FLAC、WAV、RF64、BW64 ファイルを 1 個ドロップしてください。</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>曲名</translation>
+    </message>
+    <message>
+        <source>Artist</source>
+        <translation>アーティスト</translation>
+    </message>
+    <message>
+        <source>Album</source>
+        <translation>アルバム</translation>
+    </message>
+    <message>
+        <source>Audio format</source>
+        <translation>音声形式</translation>
+    </message>
+    <message>
+        <source>Audio output device</source>
+        <translation>音声出力デバイス</translation>
+    </message>
+    <message>
+        <source>Output mode</source>
+        <translation>出力モード</translation>
+    </message>
+    <message>
+        <source>Qt Multimedia · WASAPI shared</source>
+        <translation>Qt Multimedia · WASAPI 共有モード</translation>
+    </message>
+    <message>
+        <source>Volume</source>
+        <translation>音量</translation>
+    </message>
+    <message>
+        <source>Unknown duration</source>
+        <translation>長さ不明</translation>
+    </message>
+    <message>
+        <source>Resume playback</source>
+        <translation>再生を再開</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>再生</translation>
+    </message>
+    <message>
+        <source>Opening audio…</source>
+        <translation>音声を開いています…</translation>
+    </message>
+    <message>
+        <source>Open or drop an audio file.</source>
+        <translation>音声ファイルを開くかドロップしてください。</translation>
+    </message>
+    <message>
+        <source>%1 · %2 Hz · %3-bit · %4 ch</source>
+        <translation>%1 · %2 Hz · %3 ビット · %4 ch</translation>
+    </message>
+    <message>
+        <source>No cover</source>
+        <translation>カバーなし</translation>
+    </message>
+    <message>
+        <source>Open audio for playback</source>
+        <translation>再生する音声を開く</translation>
+    </message>
+    <message>
+        <source>Playable audio (*.flac *.wav *.rf64 *.bw64)</source>
+        <translation>再生可能な音声 (*.flac *.wav *.rf64 *.bw64)</translation>
+    </message>
+    <message>
+        <source>Open audio…</source>
+        <translation>音声を開く…</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>一時停止</translation>
+    </message>
+    <message>
+        <source>Stop playback</source>
+        <translation>再生を停止</translation>
+    </message>
+    <message>
+        <source>Mute</source>
+        <translation>ミュート</translation>
+    </message>
+    <message>
+        <source>Playback position</source>
+        <translation>再生位置</translation>
+    </message>
+    <message>
+        <source>Playback status</source>
+        <translation>再生状態</translation>
+    </message>
+    <message>
+        <source>Drop one JPEG or PNG image to add a cover.</source>
+        <translation>JPEG または PNG 画像を 1 枚ドロップしてカバーを追加してください。</translation>
+    </message>
+    <message>
+        <source>Drop FLAC files to edit their tags.</source>
+        <translation>タグを編集する FLAC ファイルをドロップしてください。</translation>
+    </message>
+    <message>
+        <source>Drop local files from File Explorer.</source>
+        <translation>エクスプローラーからローカルファイルをドロップしてください。</translation>
+    </message>
+    <message>
+        <source>Drop one or two supported audio files to verify or compare.</source>
+        <translation>対応する音声ファイルを 1 個ドロップして検証、または 2 個ドロップして比較してください。</translation>
+    </message>
+    <message>
+        <source>Drop one supported audio file or a group of JSON encoder profiles.</source>
+        <translation>対応する音声ファイルを 1 個、または JSON エンコーダープロファイルをまとめてドロップしてください。</translation>
+    </message>
+    <message>
+        <source>Pending tag change</source>
+        <translation>保留中のタグ変更</translation>
+    </message>
+    <message>
+        <source>FLAC tags</source>
+        <translation>FLAC タグ</translation>
+    </message>
+    <message>
+        <source>Tag name</source>
+        <translation>タグ名</translation>
+    </message>
+    <message>
+        <source>Tag value</source>
+        <translation>タグ値</translation>
+    </message>
+    <message>
+        <source>Picture type (3 = front cover)</source>
+        <translation>画像の種類（3 は表紙）</translation>
+    </message>
+    <message>
+        <source>Picture description</source>
+        <translation>画像の説明</translation>
+    </message>
+    <message>
+        <source>Select FLAC files to edit.</source>
+        <translation>編集する FLAC ファイルを選択してください。</translation>
+    </message>
+    <message>
+        <source>Selected files: %1</source>
+        <translation>選択したファイル数：%1</translation>
+    </message>
+    <message>
+        <source>Select an embedded cover.</source>
+        <translation>埋め込み画像を選択してください。</translation>
+    </message>
+    <message>
+        <source>Preview unavailable.</source>
+        <translation>プレビューできません。</translation>
+    </message>
+    <message>
+        <source>Open FLAC files…</source>
+        <translation>FLAC ファイルを開く…</translation>
+    </message>
+    <message>
+        <source>Unsaved FLAC changes</source>
+        <translation>FLAC の未保存の変更</translation>
+    </message>
+    <message>
+        <source>Discard the pending changes and open other files?</source>
+        <translation>保留中の変更を破棄して別のファイルを開きますか？</translation>
+    </message>
+    <message>
+        <source>FLAC files (*.flac)</source>
+        <translation>FLAC ファイル (*.flac)</translation>
+    </message>
+    <message>
+        <source>Save edited copy…</source>
+        <translation>編集したコピーを保存…</translation>
+    </message>
+    <message>
+        <source>Choose output folder</source>
+        <translation>出力フォルダーを選択</translation>
+    </message>
+    <message>
+        <source>Save or reopen the files before adding more edits.</source>
+        <translation>ファイルを保存するか開き直してから、編集を続けてください。</translation>
+    </message>
+    <message>
+        <source>Set tag</source>
+        <translation>タグを設定</translation>
+    </message>
+    <message>
+        <source>Append value</source>
+        <translation>値を追加</translation>
+    </message>
+    <message>
+        <source>Remove tag</source>
+        <translation>タグを削除</translation>
+    </message>
+    <message>
+        <source>Replace selected value</source>
+        <translation>選択した値を置換</translation>
+    </message>
+    <message>
+        <source>Import cover…</source>
+        <translation>画像を取り込む…</translation>
+    </message>
+    <message>
+        <source>Cover images (*.jpg *.jpeg *.png)</source>
+        <translation>カバー画像 (*.jpg *.jpeg *.png)</translation>
+    </message>
+    <message>
+        <source>Add cover…</source>
+        <translation>画像を追加…</translation>
+    </message>
+    <message>
+        <source>Replace cover…</source>
+        <translation>画像を置換…</translation>
+    </message>
+    <message>
+        <source>Remove cover</source>
+        <translation>画像を削除</translation>
+    </message>
+    <message>
+        <source>Export cover…</source>
+        <translation>画像を書き出す…</translation>
+    </message>
+    <message>
+        <source>Cover exported.</source>
+        <translation>画像を書き出しました。</translation>
+    </message>
+    <message>
+        <source>Tags</source>
+        <translation>タグ</translation>
+    </message>
+    <message>
+        <source>Covers</source>
+        <translation>カバー画像</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>種類</translation>
+    </message>
+    <message>
+        <source>Dimensions</source>
+        <translation>寸法</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>サイズ</translation>
+    </message>
+    <message>
+        <source>Metadata edit results</source>
+        <translation>メタデータ編集結果</translation>
+    </message>
     <message>
         <source> · Canceled</source>
         <translation>・キャンセル</translation>
@@ -1156,8 +1504,8 @@ Sample-by-sample comparison passed
         <translation>番号を付ける</translation>
     </message>
     <message>
-        <source>Audio files (*.wav *.flac *.aif *.aiff *.aifc)</source>
-        <translation>音声ファイル (*.wav *.flac *.aif *.aiff *.aifc)</translation>
+        <source>Audio files (*.wav *.rf64 *.bw64 *.flac *.aif *.aiff *.aifc)</source>
+        <translation>音声ファイル (*.wav *.rf64 *.bw64 *.flac *.aif *.aiff *.aifc)</translation>
     </message>
     <message>
         <source>All files (*)</source>
@@ -1588,8 +1936,8 @@ Sample-by-sample comparison passed
         <translation>選択項目を除外</translation>
     </message>
     <message>
-        <source>Drag WAV, FLAC, or AIFF files or folders here</source>
-        <translation>WAV / FLAC / AIFF ファイルまたはフォルダーをここにドラッグ</translation>
+        <source>Drag WAV, RF64, BW64, FLAC, or AIFF files or folders here</source>
+        <translation>WAV、RF64、BW64、FLAC、AIFF ファイルまたはフォルダーをここにドロップ</translation>
     </message>
     <message>
         <source>Report a conflict</source>
@@ -1806,6 +2154,45 @@ Sample-by-sample comparison passed
     <message>
         <source>The embedded license catalog could not be read.</source>
         <translation>内蔵のライセンス一覧を読み込めませんでした。</translation>
+    </message>
+</context>
+<context>
+    <name>PlaybackOutput</name>
+    <message>
+        <source>Playback failed: %1</source>
+        <translation>再生に失敗しました：%1</translation>
+    </message>
+    <message>
+        <source>The audio output device disconnected. Select an available device and play again.</source>
+        <translation>音声出力デバイスが切断されました。使用可能なデバイスを選択して再生し直してください。</translation>
+    </message>
+    <message>
+        <source>No audio output device is available.</source>
+        <translation>使用可能な音声出力デバイスがありません。</translation>
+    </message>
+    <message>
+        <source>The selected audio device does not support this PCM format.</source>
+        <translation>選択した音声デバイスはこの PCM 形式に対応していません。</translation>
+    </message>
+    <message>
+        <source>Cannot return to the beginning of the audio file.</source>
+        <translation>音声ファイルの先頭に戻れません。</translation>
+    </message>
+    <message>
+        <source>Cannot start the selected audio output device.</source>
+        <translation>選択した音声出力デバイスを開始できません。</translation>
+    </message>
+    <message>
+        <source>Audio output was interrupted. Check the selected device and play again.</source>
+        <translation>音声出力が中断されました。選択したデバイスを確認して再生し直してください。</translation>
+    </message>
+    <message>
+        <source>Writing PCM audio to the device failed.</source>
+        <translation>PCM 音声をデバイスに書き込めませんでした。</translation>
+    </message>
+    <message>
+        <source>Playback finished.</source>
+        <translation>再生が終了しました。</translation>
     </message>
 </context>
 </TS>

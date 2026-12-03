@@ -98,12 +98,19 @@ StudioWindow::StudioWindow(Translators& translators, QSettings& prefs)
     tabs_ = new QTabWidget;
     tabs_->setDocumentMode(true);
     tabs_->setCornerWidget(stop_, Qt::TopRightCorner);
-    addTab(batchPage(), uiText(QT_TR_NOOP("Batch conversion")));
+    addTab(batchTab_ = batchPage(), uiText(QT_TR_NOOP("Batch conversion")));
     addTab(encodePage(), uiText(QT_TR_NOOP("Encoder settings")));
-    addTab(verifyPage(), uiText(QT_TR_NOOP("Audio verification")));
-    addTab(benchmarkPage(), uiText(QT_TR_NOOP("Benchmark")));
+    addTab(verifyTab_ = verifyPage(), uiText(QT_TR_NOOP("Audio verification")));
+    addTab(benchmarkTab_ = benchmarkPage(), uiText(QT_TR_NOOP("Benchmark")));
     addTab(historyPage(), uiText(QT_TR_NOOP("Conversion history")));
     addTab(preferencesPage(), uiText(QT_TR_NOOP("Preferences")));
+    addTab(metadataTab_ = metadataPage(), uiText(QT_TR_NOOP("FLAC tags")));
+    addTab(playbackTab_ = playbackPage(), uiText(QT_TR_NOOP("Audio playback")));
+    for (auto* widget : tabs_->findChildren<QWidget*>()) {
+        if (widget->acceptDrops()) {
+            widget->installEventFilter(this);
+        }
+    }
     batchTimer_ = new QTimer(this);
     batchTimer_->setInterval(200);
     connect(batchTimer_, &QTimer::timeout, this, [this] {
@@ -166,16 +173,21 @@ QPushButton* StudioWindow::action(Text title, std::function<void()> handler, QPu
     bind([button, title] { button->setText(title.display()); });
     button->setMinimumHeight(30);
     connect(button, &QPushButton::clicked, this, [this, handler = std::move(handler)] {
-        try {
-            handler();
-        } catch (const Error& error) {
-            notify(error.message);
-        } catch (const std::exception& error) {
-            notify(uiText(QT_TR_NOOP("Operation failed: %1")).arg(QString::fromUtf8(error.what())));
-        }
+        runAction(handler);
     });
     locks_.push_back(button);
     return button;
+}
+
+void StudioWindow::runAction(const std::function<void()>& handler)
+{
+    try {
+        handler();
+    } catch (const Error& error) {
+        notify(error.message);
+    } catch (const std::exception& error) {
+        notify(uiText(QT_TR_NOOP("Operation failed: %1")).arg(QString::fromUtf8(error.what())));
+    }
 }
 
 void StudioWindow::post(std::function<void()> update)
@@ -800,7 +812,8 @@ void StudioWindow::renderInfo(const AudioInfo& info, const PcmReport* pcm, bool 
 
 void StudioWindow::exportBatch()
 {
-    const auto path = QFileDialog::getSaveFileName(this, tr("Export conversion results"), tr("FLAC-Studio-batch.json"),
+    const auto path = QFileDialog::getSaveFileName(this, tr("Export conversion results"),
+        QDir(pickerDirectory(u"batch-export-folder")).filePath(tr("FLAC-Studio-batch.json")),
         u"JSON (*.json)"_s, nullptr, QFileDialog::DontConfirmOverwrite | QFileDialog::DontUseNativeDialog);
     if (!path.isEmpty()) {
         startWork([this, path](std::stop_token stop) {
@@ -812,7 +825,10 @@ void StudioWindow::exportBatch()
             }
             control.check();
             exportJson(path, QJsonDocument(values), control);
-            post([this] { notify(uiText(QT_TR_NOOP("Conversion results exported."))); });
+            post([this, path] {
+                rememberFileDirectory(u"batch-export-folder", path);
+                notify(uiText(QT_TR_NOOP("Conversion results exported.")));
+            });
         });
     }
 }
@@ -1009,13 +1025,32 @@ void StudioWindow::closeEvent(QCloseEvent* event)
     event->accept();
 }
 
+bool StudioWindow::acceptsFileDrag(const QDropEvent& event) const
+{
+    const auto* page = tabs_->currentWidget();
+    return event.possibleActions().testFlag(Qt::CopyAction) && event.mimeData()->hasUrls() &&
+        (page == playbackTab_ || (!working_ &&
+            (page == batchTab_ || page == verifyTab_ || page == benchmarkTab_ || page == metadataTab_)));
+}
+
 void StudioWindow::dragEnterEvent(QDragEnterEvent* event)
 {
-    if (!working_ && event->possibleActions().testFlag(Qt::CopyAction) && event->mimeData()->hasUrls()) {
+    if (acceptsFileDrag(*event)) {
         event->setDropAction(Qt::CopyAction);
         event->accept();
-        tabs_->setCurrentIndex(0);
-        dropZone_->setActive(true);
+        dropZone_->setActive(tabs_->currentWidget() == batchTab_);
+    } else {
+        event->ignore();
+    }
+}
+
+void StudioWindow::dragMoveEvent(QDragMoveEvent* event)
+{
+    if (acceptsFileDrag(*event)) {
+        event->setDropAction(Qt::CopyAction);
+        event->accept();
+    } else {
+        event->ignore();
     }
 }
 
@@ -1027,20 +1062,112 @@ void StudioWindow::dragLeaveEvent(QDragLeaveEvent* event)
 
 void StudioWindow::dropEvent(QDropEvent* event)
 {
+    handleFileDrop(*event, event->position().toPoint());
+}
+
+bool StudioWindow::eventFilter(QObject* watched, QEvent* event)
+{
+    // 文字欄位也能接受拖放。檔案交由所在分頁處理，保留一般文字拖放。
+    switch (event->type()) {
+    case QEvent::DragEnter:
+    case QEvent::DragMove:
+    case QEvent::Drop: {
+        auto* drop = static_cast<QDropEvent*>(event);
+        if (!drop->mimeData()->hasUrls()) {
+            break;
+        }
+        if (event->type() == QEvent::DragEnter) {
+            dragEnterEvent(static_cast<QDragEnterEvent*>(event));
+        } else if (event->type() == QEvent::DragMove) {
+            dragMoveEvent(static_cast<QDragMoveEvent*>(event));
+        } else {
+            const auto* widget = static_cast<QWidget*>(watched);
+            handleFileDrop(*drop, widget->mapTo(this, drop->position().toPoint()));
+        }
+        return true;
+    }
+    case QEvent::DragLeave:
+        dropZone_->setActive(false);
+        break;
+    default:
+        break;
+    }
+    return QMainWindow::eventFilter(watched, event);
+}
+
+void StudioWindow::handleFileDrop(QDropEvent& event, const QPoint& position)
+{
     dropZone_->setActive(false);
-    if (working_ || !event->possibleActions().testFlag(Qt::CopyAction)) {
+    event.ignore();
+    if (!acceptsFileDrag(event)) {
         return;
     }
     QStringList paths;
-    for (const auto& url : event->mimeData()->urls()) {
-        if (url.isLocalFile()) {
-            paths.append(url.toLocalFile());
+    for (const auto& url : event.mimeData()->urls()) {
+        if (!url.isLocalFile() || url.toLocalFile().isEmpty()) {
+            notify(uiText(QT_TR_NOOP("Drop local files from File Explorer.")));
+            return;
         }
+        paths.append(url.toLocalFile());
     }
-    if (!paths.empty()) {
-        tabs_->setCurrentIndex(0);
+    if (paths.isEmpty()) {
+        return;
+    }
+    runAction([&] {
+        if (routeDroppedFiles(paths, position)) {
+            event.setDropAction(Qt::CopyAction);
+            event.accept();
+        }
+    });
+}
+
+bool StudioWindow::routeDroppedFiles(const QStringList& paths, const QPoint& position)
+{
+    const auto* page = tabs_->currentWidget();
+    if (page == batchTab_) {
         addPaths(paths);
-        event->setDropAction(Qt::CopyAction);
-        event->accept();
+        return true;
     }
+    if (page == metadataTab_) {
+        return dropMetadataFiles_(paths);
+    }
+    if (page == playbackTab_) {
+        const QFileInfo file(paths.first());
+        const auto format = formatFromSuffix(file.suffix());
+        if (paths.size() == 1 && format && (*format == Format::flac || isWaveFormat(*format))) {
+            return openPlayback_(paths.first());
+        }
+        notify(uiText(QT_TR_NOOP("Drop one FLAC, WAV, RF64 or BW64 file to play.")));
+        return false;
+    }
+    if (page == benchmarkTab_ && std::ranges::all_of(paths, [](const QString& path) {
+            const QFileInfo file(path);
+            return file.isFile() && file.suffix().compare(u"json", Qt::CaseInsensitive) == 0;
+        })) {
+        benchmarkMode_->setCurrentIndex(1);
+        selectBenchmarkProfiles(paths);
+        return true;
+    }
+    const auto audio = std::ranges::all_of(paths, [](const QString& path) {
+        const QFileInfo file(path);
+        return file.isFile() && formatFromSuffix(file.suffix()).has_value();
+    });
+    if (page == verifyTab_ && audio && paths.size() <= 2) {
+        auto* comparisonRow = verifyOther_->parentWidget();
+        const bool overComparison = comparisonRow->rect().contains(comparisonRow->mapFrom(this, position));
+        auto* field = paths.size() == 1 && overComparison ? verifyOther_ : verifyInput_;
+        field->setText(QDir::toNativeSeparators(paths.first()));
+        if (paths.size() == 2) {
+            verifyOther_->setText(QDir::toNativeSeparators(paths.last()));
+        }
+        return true;
+    }
+    if (page == benchmarkTab_ && audio && paths.size() == 1) {
+        benchmarkInput_->setText(QDir::toNativeSeparators(paths.first()));
+        return true;
+    }
+    notify(page == verifyTab_
+        ? uiText(QT_TR_NOOP("Drop one or two supported audio files to verify or compare."))
+        : uiText(QT_TR_NOOP("Drop one supported audio file or a group of JSON encoder profiles.")));
+    return false;
 }

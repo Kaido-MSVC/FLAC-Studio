@@ -4,6 +4,38 @@
 <context>
     <name>StudioCli</name>
     <message>
+        <source>Tag values must use KEY=VALUE.</source>
+        <translation>Tag values must use KEY=VALUE.</translation>
+    </message>
+    <message>
+        <source>Specify at least one tag change.</source>
+        <translation>Specify at least one tag change.</translation>
+    </message>
+    <message>
+        <source>The picture index is out of range.</source>
+        <translation>The picture index is out of range.</translation>
+    </message>
+    <message>
+        <source>Set a FLAC tag. Repeat the key for multiple values.</source>
+        <translation>Set a FLAC tag. Repeat the key for multiple values.</translation>
+    </message>
+    <message>
+        <source>Append a value to a FLAC tag.</source>
+        <translation>Append a value to a FLAC tag.</translation>
+    </message>
+    <message>
+        <source>Remove all values of a FLAC tag.</source>
+        <translation>Remove all values of a FLAC tag.</translation>
+    </message>
+    <message>
+        <source>FLAC picture type (0–20).</source>
+        <translation>FLAC picture type (0–20).</translation>
+    </message>
+    <message>
+        <source>Description for an imported FLAC picture.</source>
+        <translation>Description for an imported FLAC picture.</translation>
+    </message>
+    <message>
         <source>--%1 requires true or false.</source>
         <translation>--%1 requires true or false.</translation>
     </message>
@@ -55,19 +87,19 @@ File size %5 bytes, channel mask 0x%6
         </translation>
     </message>
     <message>
-        <source>--format requires flac, wav, or aiff.</source>
-        <translation>--format requires flac, wav, or aiff.</translation>
+        <source>--format requires flac, wav, auto, rf64, bw64, or aiff.</source>
+        <translation>--format requires flac, wav, auto, rf64, bw64, or aiff.</translation>
     </message>
     <message>
         <source>FLAC Studio lossless audio tool
-  convert &lt;source&gt; &lt;output.wav|.flac|.aiff&gt;
+  convert &lt;source&gt; &lt;output.wav|.rf64|.bw64|.flac|.aiff&gt;
   info &lt;audio&gt;
   verify &lt;audio&gt; [comparison audio]
   batch &lt;file or folder&gt;... --output-dir &lt;folder&gt;
   benchmark &lt;audio&gt; [--levels 0,5,8 | --candidate profile.json | --search]
   profile-save &lt;profile.json&gt;</source>
         <translation>FLAC Studio lossless audio tool
-  convert &lt;source&gt; &lt;output.wav|.flac|.aiff&gt;
+  convert &lt;source&gt; &lt;output.wav|.rf64|.bw64|.flac|.aiff&gt;
   info &lt;audio&gt;
   verify &lt;audio&gt; [comparison audio]
   batch &lt;file or folder&gt;... --output-dir &lt;folder&gt;
@@ -79,8 +111,8 @@ File size %5 bytes, channel mask 0x%6
         <translation>Add a numeric suffix to resolve name conflicts.</translation>
     </message>
     <message>
-        <source>Batch output format: flac, wav, or aiff.</source>
-        <translation>Batch output format: flac, wav, or aiff.</translation>
+        <source>Output format: flac, wav, auto (WAV or RF64), rf64, bw64, or aiff.</source>
+        <translation>Output format: flac, wav, auto (WAV or RF64), rf64, bw64, or aiff.</translation>
     </message>
     <message>
         <source>Batch CPU thread limit. 0 selects automatically.</source>
@@ -253,6 +285,70 @@ File size %5 bytes, channel mask 0x%6
 </context>
 <context>
     <name>StudioCore</name>
+    <message>
+        <source>Playback supports FLAC and integer PCM WAV, RF64 or BW64.</source>
+        <translation>Playback supports FLAC and integer PCM WAV, RF64 or BW64.</translation>
+    </message>
+    <message>
+        <source>The FLAC metadata edit is invalid or exceeds a size limit.</source>
+        <translation>The FLAC metadata edit is invalid or exceeds a size limit.</translation>
+    </message>
+    <message>
+        <source>Choose a valid JPEG or PNG within the cover size limit.</source>
+        <translation>Choose a valid JPEG or PNG within the cover size limit.</translation>
+    </message>
+    <message>
+        <source>Metadata editing requires native FLAC.</source>
+        <translation>Metadata editing requires native FLAC.</translation>
+    </message>
+    <message>
+        <source>The selected FLAC picture no longer exists.</source>
+        <translation>The selected FLAC picture no longer exists.</translation>
+    </message>
+    <message>
+        <source>The FLAC picture does not contain embedded image bytes.</source>
+        <translation>The FLAC picture does not contain embedded image bytes.</translation>
+    </message>
+    <message>
+        <source>Choose a new .flac file for the edited copy.</source>
+        <translation>Choose a new .flac file for the edited copy.</translation>
+    </message>
+    <message>
+        <source>The source FLAC metadata changed. Open it again before saving.</source>
+        <translation>The source FLAC metadata changed. Open it again before saving.</translation>
+    </message>
+    <message>
+        <source>The edited FLAC audio bytes differ from the source.</source>
+        <translation>The edited FLAC audio bytes differ from the source.</translation>
+    </message>
+    <message>
+        <source>The RF64 or BW64 ds64 chunk is missing or invalid.</source>
+        <translation>The RF64 or BW64 ds64 chunk is missing or invalid.</translation>
+    </message>
+    <message>
+        <source>BWF or ADM metadata will not be copied.</source>
+        <translation>BWF or ADM metadata will not be copied.</translation>
+    </message>
+    <message>
+        <source>The WAV output exceeds the supported file offset range.</source>
+        <translation>The WAV output exceeds the supported file offset range.</translation>
+    </message>
+    <message>
+        <source>WAV (automatic)</source>
+        <translation>WAV (automatic)</translation>
+    </message>
+    <message>
+        <source>The output extension does not match the selected format.</source>
+        <translation>The output extension does not match the selected format.</translation>
+    </message>
+    <message>
+        <source>There is not enough free disk space for the output.</source>
+        <translation>There is not enough free disk space for the output.</translation>
+    </message>
+    <message>
+        <source>The source exceeds the FLAC STREAMINFO sample count limit.</source>
+        <translation>The source exceeds the FLAC STREAMINFO sample count limit.</translation>
+    </message>
     <message>
         <source>FLAC comments or pictures are malformed or exceed the metadata limits.</source>
         <translation>FLAC comments or pictures are malformed or exceed the metadata limits.</translation>
@@ -670,16 +766,16 @@ File size %5 bytes, channel mask 0x%6
         <translation>Read failed or the audio file is truncated.</translation>
     </message>
     <message>
-        <source>Supported audio formats are integer PCM WAV, AIFF, AIFF-C (NONE or sowt), and native FLAC.</source>
-        <translation>Supported audio formats are integer PCM WAV, AIFF, AIFF-C (NONE or sowt), and native FLAC.</translation>
+        <source>Supported audio formats are integer PCM WAV, RF64, BW64, AIFF, AIFF-C (NONE or sowt), and native FLAC.</source>
+        <translation>Supported audio formats are integer PCM WAV, RF64, BW64, AIFF, AIFF-C (NONE or sowt), and native FLAC.</translation>
     </message>
     <message>
         <source>Sample rate, bit depth, channel count, or channel order differs.</source>
         <translation>Sample rate, bit depth, channel count, or channel order differs.</translation>
     </message>
     <message>
-        <source>The output extension must be .flac, .wav, .aiff, or .aif.</source>
-        <translation>The output extension must be .flac, .wav, .aiff, or .aif.</translation>
+        <source>The output extension must be .flac, .wav, .rf64, .bw64, .aiff, or .aif.</source>
+        <translation>The output extension must be .flac, .wav, .rf64, .bw64, .aiff, or .aif.</translation>
     </message>
     <message>
         <source>The input and output formats must differ, except for FLAC recompression.</source>
@@ -754,12 +850,8 @@ File size %5 bytes, channel mask 0x%6
         <translation>The operation reached its time limit.</translation>
     </message>
     <message>
-        <source>The output exceeds the RIFF WAV size limit.</source>
-        <translation>The output exceeds the RIFF WAV size limit.</translation>
-    </message>
-    <message>
-        <source>The output exceeds the RIFF WAV size limit. RF64 is unsupported.</source>
-        <translation>The output exceeds the RIFF WAV size limit. RF64 is unsupported.</translation>
+        <source>The output exceeds the RIFF WAV size limit. Choose automatic WAV, RF64, or BW64.</source>
+        <translation>The output exceeds the RIFF WAV size limit. Choose automatic WAV, RF64, or BW64.</translation>
     </message>
     <message>
         <source>The output name already exists or conflicts with another queued file.</source>
@@ -940,6 +1032,262 @@ File size %5 bytes, channel mask 0x%6
 </context>
 <context>
     <name>StudioWindow</name>
+    <message>
+        <source>Audio playback</source>
+        <translation>Audio playback</translation>
+    </message>
+    <message>
+        <source>Drop one FLAC, WAV, RF64 or BW64 file to play.</source>
+        <translation>Drop one FLAC, WAV, RF64 or BW64 file to play.</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>Title</translation>
+    </message>
+    <message>
+        <source>Artist</source>
+        <translation>Artist</translation>
+    </message>
+    <message>
+        <source>Album</source>
+        <translation>Album</translation>
+    </message>
+    <message>
+        <source>Audio format</source>
+        <translation>Audio format</translation>
+    </message>
+    <message>
+        <source>Audio output device</source>
+        <translation>Audio output device</translation>
+    </message>
+    <message>
+        <source>Output mode</source>
+        <translation>Output mode</translation>
+    </message>
+    <message>
+        <source>Qt Multimedia · WASAPI shared</source>
+        <translation>Qt Multimedia · WASAPI shared</translation>
+    </message>
+    <message>
+        <source>Volume</source>
+        <translation>Volume</translation>
+    </message>
+    <message>
+        <source>Unknown duration</source>
+        <translation>Unknown duration</translation>
+    </message>
+    <message>
+        <source>Resume playback</source>
+        <translation>Resume playback</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>Play</translation>
+    </message>
+    <message>
+        <source>Opening audio…</source>
+        <translation>Opening audio…</translation>
+    </message>
+    <message>
+        <source>Open or drop an audio file.</source>
+        <translation>Open or drop an audio file.</translation>
+    </message>
+    <message>
+        <source>%1 · %2 Hz · %3-bit · %4 ch</source>
+        <translation>%1 · %2 Hz · %3-bit · %4 ch</translation>
+    </message>
+    <message>
+        <source>No cover</source>
+        <translation>No cover</translation>
+    </message>
+    <message>
+        <source>Open audio for playback</source>
+        <translation>Open audio for playback</translation>
+    </message>
+    <message>
+        <source>Playable audio (*.flac *.wav *.rf64 *.bw64)</source>
+        <translation>Playable audio (*.flac *.wav *.rf64 *.bw64)</translation>
+    </message>
+    <message>
+        <source>Open audio…</source>
+        <translation>Open audio…</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>Pause</translation>
+    </message>
+    <message>
+        <source>Stop playback</source>
+        <translation>Stop playback</translation>
+    </message>
+    <message>
+        <source>Mute</source>
+        <translation>Mute</translation>
+    </message>
+    <message>
+        <source>Playback position</source>
+        <translation>Playback position</translation>
+    </message>
+    <message>
+        <source>Playback status</source>
+        <translation>Playback status</translation>
+    </message>
+    <message>
+        <source>Drop one JPEG or PNG image to add a cover.</source>
+        <translation>Drop one JPEG or PNG image to add a cover.</translation>
+    </message>
+    <message>
+        <source>Drop FLAC files to edit their tags.</source>
+        <translation>Drop FLAC files to edit their tags.</translation>
+    </message>
+    <message>
+        <source>Drop local files from File Explorer.</source>
+        <translation>Drop local files from File Explorer.</translation>
+    </message>
+    <message>
+        <source>Drop one or two supported audio files to verify or compare.</source>
+        <translation>Drop one or two supported audio files to verify or compare.</translation>
+    </message>
+    <message>
+        <source>Drop one supported audio file or a group of JSON encoder profiles.</source>
+        <translation>Drop one supported audio file or a group of JSON encoder profiles.</translation>
+    </message>
+    <message>
+        <source>Pending tag change</source>
+        <translation>Pending tag change</translation>
+    </message>
+    <message>
+        <source>FLAC tags</source>
+        <translation>FLAC tags</translation>
+    </message>
+    <message>
+        <source>Tag name</source>
+        <translation>Tag name</translation>
+    </message>
+    <message>
+        <source>Tag value</source>
+        <translation>Tag value</translation>
+    </message>
+    <message>
+        <source>Picture type (3 = front cover)</source>
+        <translation>Picture type (3 = front cover)</translation>
+    </message>
+    <message>
+        <source>Picture description</source>
+        <translation>Picture description</translation>
+    </message>
+    <message>
+        <source>Select FLAC files to edit.</source>
+        <translation>Select FLAC files to edit.</translation>
+    </message>
+    <message>
+        <source>Selected files: %1</source>
+        <translation>Selected files: %1</translation>
+    </message>
+    <message>
+        <source>Select an embedded cover.</source>
+        <translation>Select an embedded cover.</translation>
+    </message>
+    <message>
+        <source>Preview unavailable.</source>
+        <translation>Preview unavailable.</translation>
+    </message>
+    <message>
+        <source>Open FLAC files…</source>
+        <translation>Open FLAC files…</translation>
+    </message>
+    <message>
+        <source>Unsaved FLAC changes</source>
+        <translation>Unsaved FLAC changes</translation>
+    </message>
+    <message>
+        <source>Discard the pending changes and open other files?</source>
+        <translation>Discard the pending changes and open other files?</translation>
+    </message>
+    <message>
+        <source>FLAC files (*.flac)</source>
+        <translation>FLAC files (*.flac)</translation>
+    </message>
+    <message>
+        <source>Save edited copy…</source>
+        <translation>Save edited copy…</translation>
+    </message>
+    <message>
+        <source>Choose output folder</source>
+        <translation>Choose output folder</translation>
+    </message>
+    <message>
+        <source>Save or reopen the files before adding more edits.</source>
+        <translation>Save or reopen the files before adding more edits.</translation>
+    </message>
+    <message>
+        <source>Set tag</source>
+        <translation>Set tag</translation>
+    </message>
+    <message>
+        <source>Append value</source>
+        <translation>Append value</translation>
+    </message>
+    <message>
+        <source>Remove tag</source>
+        <translation>Remove tag</translation>
+    </message>
+    <message>
+        <source>Replace selected value</source>
+        <translation>Replace selected value</translation>
+    </message>
+    <message>
+        <source>Import cover…</source>
+        <translation>Import cover…</translation>
+    </message>
+    <message>
+        <source>Cover images (*.jpg *.jpeg *.png)</source>
+        <translation>Cover images (*.jpg *.jpeg *.png)</translation>
+    </message>
+    <message>
+        <source>Add cover…</source>
+        <translation>Add cover…</translation>
+    </message>
+    <message>
+        <source>Replace cover…</source>
+        <translation>Replace cover…</translation>
+    </message>
+    <message>
+        <source>Remove cover</source>
+        <translation>Remove cover</translation>
+    </message>
+    <message>
+        <source>Export cover…</source>
+        <translation>Export cover…</translation>
+    </message>
+    <message>
+        <source>Cover exported.</source>
+        <translation>Cover exported.</translation>
+    </message>
+    <message>
+        <source>Tags</source>
+        <translation>Tags</translation>
+    </message>
+    <message>
+        <source>Covers</source>
+        <translation>Covers</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>Type</translation>
+    </message>
+    <message>
+        <source>Dimensions</source>
+        <translation>Dimensions</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>Size</translation>
+    </message>
+    <message>
+        <source>Metadata edit results</source>
+        <translation>Metadata edit results</translation>
+    </message>
     <message>
         <source> · Canceled</source>
         <translation> · Canceled</translation>
@@ -1174,8 +1522,8 @@ Sample-by-sample comparison passed
         <translation>Add a numeric suffix</translation>
     </message>
     <message>
-        <source>Audio files (*.wav *.flac *.aif *.aiff *.aifc)</source>
-        <translation>Audio files (*.wav *.flac *.aif *.aiff *.aifc)</translation>
+        <source>Audio files (*.wav *.rf64 *.bw64 *.flac *.aif *.aiff *.aifc)</source>
+        <translation>Audio files (*.wav *.rf64 *.bw64 *.flac *.aif *.aiff *.aifc)</translation>
     </message>
     <message>
         <source>All files (*)</source>
@@ -1606,8 +1954,8 @@ Sample-by-sample comparison passed
         <translation>Remove selected</translation>
     </message>
     <message>
-        <source>Drag WAV, FLAC, or AIFF files or folders here</source>
-        <translation>Drag WAV, FLAC, or AIFF files or folders here</translation>
+        <source>Drag WAV, RF64, BW64, FLAC, or AIFF files or folders here</source>
+        <translation>Drag WAV, RF64, BW64, FLAC, or AIFF files or folders here</translation>
     </message>
     <message>
         <source>Report a conflict</source>
@@ -1828,6 +2176,45 @@ Sample-by-sample comparison passed
     <message>
         <source>The embedded license catalog could not be read.</source>
         <translation>The embedded license catalog could not be read.</translation>
+    </message>
+</context>
+<context>
+    <name>PlaybackOutput</name>
+    <message>
+        <source>Playback failed: %1</source>
+        <translation>Playback failed: %1</translation>
+    </message>
+    <message>
+        <source>The audio output device disconnected. Select an available device and play again.</source>
+        <translation>The audio output device disconnected. Select an available device and play again.</translation>
+    </message>
+    <message>
+        <source>No audio output device is available.</source>
+        <translation>No audio output device is available.</translation>
+    </message>
+    <message>
+        <source>The selected audio device does not support this PCM format.</source>
+        <translation>The selected audio device does not support this PCM format.</translation>
+    </message>
+    <message>
+        <source>Cannot return to the beginning of the audio file.</source>
+        <translation>Cannot return to the beginning of the audio file.</translation>
+    </message>
+    <message>
+        <source>Cannot start the selected audio output device.</source>
+        <translation>Cannot start the selected audio output device.</translation>
+    </message>
+    <message>
+        <source>Audio output was interrupted. Check the selected device and play again.</source>
+        <translation>Audio output was interrupted. Check the selected device and play again.</translation>
+    </message>
+    <message>
+        <source>Writing PCM audio to the device failed.</source>
+        <translation>Writing PCM audio to the device failed.</translation>
+    </message>
+    <message>
+        <source>Playback finished.</source>
+        <translation>Playback finished.</translation>
     </message>
 </context>
 </TS>

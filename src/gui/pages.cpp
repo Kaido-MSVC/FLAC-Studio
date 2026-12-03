@@ -33,18 +33,27 @@ bool existingDirectory(const QString& path)
     return !path.isEmpty() && QDir::isAbsolutePath(path) && QDir(path).exists();
 }
 
-QString audioPickerDirectory(const QSettings& prefs)
+QString musicDirectory()
 {
-    const auto previous = prefs.value(sourceFolderKey).toString();
-    if (existingDirectory(previous)) {
-        return previous;
-    }
-    const auto music = QStandardPaths::writableLocation(QStandardPaths::MusicLocation);
-    return existingDirectory(music) ? music : QDir::homePath();
+    return QStandardPaths::writableLocation(QStandardPaths::MusicLocation);
 }
 } // namespace
 
-QWidget* StudioWindow::fileLine(QLineEdit*& edit, Text title, bool folder)
+QString StudioWindow::pickerDirectory(QStringView key, const QString& fallback) const
+{
+    const auto previous = prefs_.value(key).toString();
+    if (existingDirectory(previous)) {
+        return previous;
+    }
+    return existingDirectory(fallback) ? fallback : QDir::homePath();
+}
+
+void StudioWindow::rememberFileDirectory(QStringView key, const QString& file)
+{
+    prefs_.setValue(key, QFileInfo(file).absolutePath());
+}
+
+QWidget* StudioWindow::fileLine(QLineEdit*& edit, Text title, QStringView directoryKey, bool folder)
 {
     auto* row = new QWidget;
     auto* layout = new QHBoxLayout(row);
@@ -53,22 +62,24 @@ QWidget* StudioWindow::fileLine(QLineEdit*& edit, Text title, bool folder)
     bind([field = edit, title] { field->setAccessibleName(title.display()); });
     edit->setClearButtonEnabled(true);
     layout->addWidget(edit, 1);
-    auto* browse = action(folder ? uiText(QT_TR_NOOP("Choose folder…")) : uiText(QT_TR_NOOP("Browse…")), [this, field = edit, title, folder] {
+    auto* browse = action(folder ? uiText(QT_TR_NOOP("Choose folder…")) : uiText(QT_TR_NOOP("Browse…")), [this, field = edit, title, directoryKey, folder] {
         const auto current = field->text();
         QString path;
         if (folder) {
             path = QFileDialog::getExistingDirectory(this, title.display(),
-                existingDirectory(current) ? current : QDir::homePath(), QFileDialog::ShowDirsOnly);
+                existingDirectory(current) ? current : pickerDirectory(directoryKey), QFileDialog::ShowDirsOnly);
         } else {
-            const auto useCurrent = QDir::isAbsolutePath(current) && QFileInfo::exists(current);
+            const auto useCurrent = QDir::isAbsolutePath(current) && QFileInfo(current).isFile();
             path = QFileDialog::getOpenFileName(this, title.display(),
-                useCurrent ? current : audioPickerDirectory(prefs_),
-                tr("Audio files (*.wav *.flac *.aif *.aiff *.aifc)") + u";;"_s + tr("All files (*)"));
-            if (!path.isEmpty()) {
-                prefs_.setValue(sourceFolderKey, QFileInfo(path).absolutePath());
-            }
+                useCurrent ? current : pickerDirectory(directoryKey, musicDirectory()),
+                tr("Audio files (*.wav *.rf64 *.bw64 *.flac *.aif *.aiff *.aifc)") + u";;"_s + tr("All files (*)"));
         }
         if (!path.isEmpty()) {
+            if (folder) {
+                prefs_.setValue(directoryKey, path);
+            } else {
+                rememberFileDirectory(directoryKey, path);
+            }
             field->setText(QDir::toNativeSeparators(path));
         }
     });
@@ -85,17 +96,17 @@ QWidget* StudioWindow::batchPage()
     layout->setSpacing(8);
     auto* toolbar = new QHBoxLayout;
     auto* addFiles = addFiles_ = action(uiText(QT_TR_NOOP("Add files…")), [this] {
-        const auto paths = QFileDialog::getOpenFileNames(this, tr("Select audio files"), audioPickerDirectory(prefs_),
-            tr("Audio files (*.wav *.flac *.aif *.aiff *.aifc)"));
+        const auto paths = QFileDialog::getOpenFileNames(this, tr("Select audio files"), pickerDirectory(sourceFolderKey, musicDirectory()),
+            tr("Audio files (*.wav *.rf64 *.bw64 *.flac *.aif *.aiff *.aifc)"));
         if (!paths.isEmpty()) {
-            prefs_.setValue(sourceFolderKey, QFileInfo(paths.front()).absolutePath());
+            rememberFileDirectory(sourceFolderKey, paths.front());
             addPaths(paths);
         }
     });
     addFiles->setIcon(fluent::icon(fluent::glyph::addFile, fluent::Tone::text, style()->standardIcon(QStyle::SP_FileIcon)));
     toolbar->addWidget(addFiles);
     auto* addFolder = addFolder_ = action(uiText(QT_TR_NOOP("Add folder…")), [this] {
-        const auto path = QFileDialog::getExistingDirectory(this, tr("Select a source folder"), audioPickerDirectory(prefs_),
+        const auto path = QFileDialog::getExistingDirectory(this, tr("Select a source folder"), pickerDirectory(sourceFolderKey, musicDirectory()),
             QFileDialog::ShowDirsOnly);
         if (!path.isEmpty()) {
             prefs_.setValue(sourceFolderKey, path);
@@ -184,7 +195,7 @@ QWidget* StudioWindow::batchPage()
         style()->standardIcon(QStyle::SP_FileIcon)), 44);
     empty->addWidget(glyph, 0, Qt::AlignHCenter);
     empty->addSpacing(14);
-    auto* emptyTitle = label(uiText(QT_TR_NOOP("Drag WAV, FLAC, or AIFF files or folders here")), 13);
+    auto* emptyTitle = label(uiText(QT_TR_NOOP("Drag WAV, RF64, BW64, FLAC, or AIFF files or folders here")), 13);
     emptyTitle->setAlignment(Qt::AlignCenter);
     empty->addWidget(emptyTitle);
     empty->addSpacing(16);
@@ -225,7 +236,7 @@ QWidget* StudioWindow::batchPage()
 
     auto* form = new QFormLayout;
     form->setRowWrapPolicy(QFormLayout::WrapLongRows);
-    formRow(form, uiText(QT_TR_NOOP("Output folder")), fileLine(outputDir_, uiText(QT_TR_NOOP("Output folder")), true));
+    formRow(form, uiText(QT_TR_NOOP("Output folder")), fileLine(outputDir_, uiText(QT_TR_NOOP("Output folder")), u"batch-output-folder", true));
     // startBatch() 不接受空白輸出資料夾，提示文字必須反映這個限制。
     bind([this] { outputDir_->setPlaceholderText(tr("Required: converted files are saved in this folder")); });
     outputDir_->setText(prefs_.value(u"output-dir"_s).toString());
@@ -233,10 +244,16 @@ QWidget* StudioWindow::batchPage()
     auto* controls = new QHBoxLayout(output);
     controls->setContentsMargins(0, 0, 0, 0);
     outputFormat_ = new QComboBox;
-    bind([this] { outputFormat_->setAccessibleName(tr("Output format")); });
-    for (const auto type : {Format::flac, Format::wav, Format::aiff}) {
+    for (const auto type : {Format::flac, Format::wav, Format::wavAuto,
+                            Format::rf64, Format::bw64, Format::aiff}) {
         outputFormat_->addItem(formatName(type), int(type));
     }
+    bind([this] {
+        outputFormat_->setAccessibleName(tr("Output format"));
+        for (int i = 0; i < outputFormat_->count(); ++i) {
+            outputFormat_->setItemText(i, formatName(Format(outputFormat_->itemData(i).toInt())));
+        }
+    });
     controls->addWidget(outputFormat_);
     collision_ = new QComboBox;
     bind([this] { collision_->setAccessibleName(tr("Name conflicts")); });
@@ -319,14 +336,16 @@ QWidget* StudioWindow::encodePage()
     buttons->addWidget(action(uiText(QT_TR_NOOP("Compatibility mode")), [this] { setEncoderOptions({{u"subset"_s, true}}); }));
     buttons->addStretch();
     buttons->addWidget(action(uiText(QT_TR_NOOP("Load profile…")), [this] {
-        const auto path = QFileDialog::getOpenFileName(this, tr("Load encoder settings"), {}, u"JSON (*.json)"_s, nullptr, QFileDialog::DontUseNativeDialog);
+        const auto path = QFileDialog::getOpenFileName(this, tr("Load encoder settings"), pickerDirectory(u"profile-open-folder"),
+            u"JSON (*.json)"_s, nullptr, QFileDialog::DontUseNativeDialog);
         if (!path.isEmpty()) {
             startWork([this, path](std::stop_token stop) {
                 const Control control{stop, {}, {}};
                 control.check();
                 auto values = loadProfile(path).values;
                 control.check();
-                post([this, values = std::move(values)] {
+                post([this, path, values = std::move(values)] {
+                    rememberFileDirectory(u"profile-open-folder", path);
                     setEncoderOptions(values);
                     notify(uiText(QT_TR_NOOP("Encoder settings loaded.")));
                 });
@@ -334,13 +353,16 @@ QWidget* StudioWindow::encodePage()
         }
     }));
     buttons->addWidget(action(uiText(QT_TR_NOOP("Save profile as…")), [this] {
-        const auto path = QFileDialog::getSaveFileName(this, tr("Save encoder settings as"), {}, u"JSON (*.json)"_s,
+        const auto path = QFileDialog::getSaveFileName(this, tr("Save encoder settings as"), pickerDirectory(u"profile-save-folder"), u"JSON (*.json)"_s,
             nullptr, QFileDialog::DontConfirmOverwrite | QFileDialog::DontUseNativeDialog);
         if (!path.isEmpty()) {
             const auto options = encoderOptions();
             startWork([this, path, options](std::stop_token stop) {
                 saveProfile(path, options, {stop, {}, {}});
-                post([this] { notify(uiText(QT_TR_NOOP("Encoder settings saved."))); });
+                post([this, path] {
+                    rememberFileDirectory(u"profile-save-folder", path);
+                    notify(uiText(QT_TR_NOOP("Encoder settings saved.")));
+                });
             });
         }
     }));
@@ -407,8 +429,8 @@ QWidget* StudioWindow::verifyPage()
     auto* layout = widgets::layout(page);
     auto* form = new QFormLayout;
     form->setRowWrapPolicy(QFormLayout::WrapLongRows);
-    formRow(form, uiText(QT_TR_NOOP("Audio file")), fileLine(verifyInput_, uiText(QT_TR_NOOP("Choose audio to verify"))));
-    formRow(form, uiText(QT_TR_NOOP("Compare with (optional)")), fileLine(verifyOther_, uiText(QT_TR_NOOP("Choose audio to compare"))));
+    formRow(form, uiText(QT_TR_NOOP("Audio file")), fileLine(verifyInput_, uiText(QT_TR_NOOP("Choose audio to verify")), u"verify-input-folder"));
+    formRow(form, uiText(QT_TR_NOOP("Compare with (optional)")), fileLine(verifyOther_, uiText(QT_TR_NOOP("Choose audio to compare")), u"verify-comparison-folder"));
     layout->addLayout(form);
     auto* buttons = new QHBoxLayout;
     buttons->addWidget(action(uiText(QT_TR_NOOP("Read audio information")), [this] { startVerify(true); }));

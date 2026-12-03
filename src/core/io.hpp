@@ -49,7 +49,7 @@ public:
 QByteArray readExact(QFile& file, qint64 length);
 void seek(QFile& file, qint64 offset);
 void write(QFile& file, QByteArrayView bytes);
-void appendLe(QByteArray& data, std::uint32_t value, unsigned bytes);
+void appendLe(QByteArray& data, std::uint64_t value, unsigned bytes);
 void appendBe(QByteArray& data, std::uint64_t value, unsigned bytes);
 
 struct Picture {
@@ -74,6 +74,8 @@ public:
     virtual ~Reader() = default;
     // 每次回傳交錯 PCM，空區塊表示已完整讀取。
     virtual std::span<const std::int32_t> next() = 0;
+    virtual bool seekFrame(std::uint64_t) { return false; }
+    virtual std::uint64_t discoverFrames() { return info.frames; }
     AudioInfo info;
     std::vector<MetadataBlock> blocks;
     Tags tags;
@@ -82,7 +84,7 @@ public:
 // 來源檔案由核心持有鎖定的控制代碼。中繼資料只讀取已驗證的區塊範圍。
 class ContainerTags {
 public:
-    bool read(QFile& file, QByteArrayView id, quint32 size, Format format, const Control& control);
+    bool read(QFile& file, QByteArrayView id, quint64 size, Format format, const Control& control);
     void finish(Reader& reader, const Control& control);
 
 private:
@@ -99,6 +101,8 @@ std::unique_ptr<Reader> openReader(QFile& file, const Control& control, bool ret
 std::unique_ptr<Reader> openWav(QFile& file, const Control& control);
 std::unique_ptr<Reader> openAiff(QFile& file, const Control& control);
 std::unique_ptr<Reader> openFlac(QFile& file, const Control& control, bool retainBlocks);
+void preflightFlac(QFile& file, AudioInfo& info, const Control& control);
+PcmReport comparePcmFiles(QFile& source, QFile& output, const Control& control);
 
 class Writer {
 public:
@@ -107,7 +111,8 @@ public:
     virtual void finish() = 0;
 };
 
-std::unique_ptr<Writer> makeWav(QFile& file, const AudioInfo& input, QByteArrayView metadata);
+std::unique_ptr<Writer> makeWav(QFile& file, const AudioInfo& input, QByteArrayView metadata,
+                                Format format, qint64 availableBytes);
 std::unique_ptr<Writer> makeAiff(QFile& file, const AudioInfo& input, QByteArrayView metadata);
 std::unique_ptr<Writer> makeFlac(QFile& file, const Reader& input,
                                  const EncoderOptions& options, Messages& warnings);

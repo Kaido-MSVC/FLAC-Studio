@@ -3,6 +3,7 @@
     <String Id="StudioLanguage" Value="1041" />
     <String Id="StudioDowngrade" Value="より新しいバージョンの FLAC Studio が既にインストールされています。" />
     <String Id="StudioSameVersion" Value="同じバージョンの FLAC Studio が別のパッケージからインストールされています。先にそのパッケージをアンインストールしてください。" />
+    <String Id="StudioLegacyLocation" Value="以前の FLAC Studio が Program Files 以外の場所にインストールされており、そのフォルダーは他のユーザーが書き込めた可能性があります。以前のバージョンをアンインストールし、フォルダーが削除されたか、自分でインストールしていないファイルがないことを確認してから、このバージョンをインストールしてください。" />
     <String Id="WelcomeDlgDescription" Value="バージョン [ProductVersion]、発行元 [Manufacturer]。「次へ」をクリックして、ライセンスを確認し、インストール先を選択してください。" />
     <String Id="LicenseAgreementDlgLicenseAcceptedCheckBox" Value="FLAC Studio の MIT ライセンスに同意します(&amp;A)" />
     <String Id="StudioOptionsTitle" Value="インストール オプション" />

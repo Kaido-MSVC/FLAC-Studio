@@ -2,6 +2,7 @@
     [Parameter(Mandatory)][string]$QtRoot,
     [Parameter(Mandatory)][string]$QtSourceArchive,
     [Parameter(Mandatory)][string]$QtTranslationsSourceArchive,
+    [string]$QtMultimediaSourceArchive = 'out/third-party-source/qtmultimedia-everywhere-src-6.12.1.tar.xz',
     [string]$WixSourceArchive = 'out/third-party-source/wix-7.0.0-source.zip',
     [string]$MetadataArchives = '',
     [string]$BuildDir = 'build/release',
@@ -17,6 +18,10 @@ $BuildDir = (Resolve-Path -LiteralPath $BuildDir).Path
 $QtRoot = (Resolve-Path -LiteralPath $QtRoot).Path
 $QtSourceArchive = (Resolve-Path -LiteralPath $QtSourceArchive).Path
 $QtTranslationsSourceArchive = (Resolve-Path -LiteralPath $QtTranslationsSourceArchive).Path
+if (![IO.Path]::IsPathRooted($QtMultimediaSourceArchive)) {
+    $QtMultimediaSourceArchive = Join-Path $root $QtMultimediaSourceArchive
+}
+$QtMultimediaSourceArchive = (Resolve-Path -LiteralPath $QtMultimediaSourceArchive).Path
 $revision = & git -C $root rev-parse HEAD
 if ($LASTEXITCODE -or !$revision) { throw '找不到 Git 提交。' }
 $dirty = & git -C $root status --porcelain
@@ -45,6 +50,10 @@ if ((Get-FileHash -LiteralPath $QtTranslationsSourceArchive -Algorithm SHA256).H
     '5D537A0B849DF9A0586FB20435CE232BC3E21E95025134F6EA8F5CC19622158A') {
     throw 'Qt Translations 6.12.1 對應原始碼的 SHA-256 不符。'
 }
+if ((Get-FileHash -LiteralPath $QtMultimediaSourceArchive -Algorithm SHA256).Hash -ne
+    '5A125BC2BEDE8C6512296E0F3204A9922741FD144FCAE7D4A66B3C007BB125E3') {
+    throw 'Qt Multimedia 6.12.1 對應原始碼的 SHA-256 不符。'
+}
 $metadataHashes = [ordered]@{
     'taglib-2.3.2.tar.gz' = '98956C96C1C52DF4747F619A4C4A3760D162E53DD0335DD09E6D59BF82A5DFBA'
     'utfcpp-4.2.0.tar.gz' = '406EAA9369A9050027763A7A0E0683D8E5FA28105738AE4622F2E7387C2A2684'
@@ -67,14 +76,17 @@ $licenseDir = (New-Item -ItemType Directory -Path (Join-Path $payload 'licenses'
 $bin = Join-Path $BuildDir 'bin'
 Copy-Item -LiteralPath (Join-Path $bin 'FLACStudio.exe'), (Join-Path $bin 'flac-studio-cli.exe') -Destination $payload
 $deploy = Join-Path $QtRoot 'bin/windeployqt.exe'
-$deployOptions = @('--release','--no-compiler-runtime','--no-translations','--no-opengl-sw',
+$deployOptions = @('--release','--no-compiler-runtime','--no-translations','--no-opengl-sw','--no-ffmpeg',
     '--no-system-d3d-compiler','--no-system-dxc-compiler','--skip-plugin-types',
-    'generic,imageformats,iconengines,networkinformation,tls',(Join-Path $payload 'FLACStudio.exe'))
+    'generic,imageformats,iconengines,networkinformation,tls,multimedia',(Join-Path $payload 'FLACStudio.exe'))
 & $deploy @deployOptions
 if ($LASTEXITCODE) { throw 'Qt 部署失敗。' }
 
+$imagePlugins = (New-Item -ItemType Directory -Path (Join-Path $payload 'imageformats')).FullName
+Copy-Item -LiteralPath (Join-Path $QtRoot 'plugins/imageformats/qjpeg.dll') -Destination $imagePlugins
 $expected = @('FLACStudio.exe', 'flac-studio-cli.exe', 'Qt6Core.dll', 'Qt6Gui.dll', 'Qt6Widgets.dll',
-    'platforms/qwindows.dll', 'styles/qmodernwindowsstyle.dll') | Sort-Object
+    'Qt6Multimedia.dll', 'Qt6Network.dll',
+    'platforms/qwindows.dll', 'styles/qmodernwindowsstyle.dll', 'imageformats/qjpeg.dll') | Sort-Object
 $actual = Get-ChildItem -LiteralPath $payload -Recurse -File | ForEach-Object {
     [IO.Path]::GetRelativePath($payload, $_.FullName).Replace('\', '/')
 } | Sort-Object
@@ -82,13 +94,16 @@ if (Compare-Object $expected $actual) {
     throw "部署的執行檔與 DLL 清單不符：$($actual -join ', ')"
 }
 @('[Paths]','Prefix = .','Plugins = .') | Set-Content -LiteralPath (Join-Path $payload 'qt.conf') -Encoding ascii
-Copy-Item -LiteralPath (Join-Path $root 'LICENSE'), (Join-Path $root 'README.md'),
+Copy-Item -LiteralPath (Join-Path $root 'LICENSE'), (Join-Path $root 'README.md'), (Join-Path $root 'README.en.md'),
     (Join-Path $root 'THIRD_PARTY_NOTICES.md') -Destination $payload
+$docDir = (New-Item -ItemType Directory -Path (Join-Path $payload 'docs')).FullName
+Copy-Item -LiteralPath (Join-Path $root 'docs/RELEASE-NOTES-1.0.0.md') -Destination $docDir
 Get-ChildItem -LiteralPath (Join-Path $root 'licenses') |
     Copy-Item -Destination $licenseDir -Recurse
 Copy-Item -LiteralPath (Join-Path $BuildDir 'licenses/libFLAC.txt'),
     (Join-Path $BuildDir 'licenses/FLAC-Studio.txt'),
     (Join-Path $QtRoot 'sbom/qtbase-6.12.1.spdx.json'),
+    (Join-Path $QtRoot 'sbom/qtmultimedia-6.12.1.spdx.json'),
     (Join-Path $QtRoot 'sbom/qttranslations-6.12.1.spdx.json') -Destination $licenseDir
 $licenseCatalog = Get-Content -Raw -LiteralPath (Join-Path $licenseDir 'catalog.json') | ConvertFrom-Json
 foreach ($component in $licenseCatalog) {
@@ -112,6 +127,9 @@ $artifacts.Add($qtCopy)
 $translationsCopy = Join-Path $output 'qttranslations-everywhere-src-6.12.1.tar.xz'
 Copy-Item -LiteralPath $QtTranslationsSourceArchive -Destination $translationsCopy
 $artifacts.Add($translationsCopy)
+$multimediaCopy = Join-Path $output 'qtmultimedia-everywhere-src-6.12.1.tar.xz'
+Copy-Item -LiteralPath $QtMultimediaSourceArchive -Destination $multimediaCopy
+$artifacts.Add($multimediaCopy)
 foreach ($name in $metadataHashes.Keys) {
     $copy = Join-Path $output $name
     Copy-Item -LiteralPath (Join-Path $MetadataArchives $name) -Destination $copy
@@ -127,7 +145,7 @@ $manifest = Get-ChildItem -LiteralPath $payload -Recurse -File | ForEach-Object 
 [ordered]@{ version = $version; commit = $revision; files = @($manifest) } |
     ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $payload 'BUILD-MANIFEST.json') -Encoding utf8
 
-$zip = Join-Path $output "FLAC-Studio-$version-Windows-x64-Portable.zip"
+$zip = Join-Path $output "FLAC-Studio-$version-x64-Portable.zip"
 Compress-Archive -Path (Join-Path $payload '*') -DestinationPath $zip -CompressionLevel Optimal
 $artifacts.Add($zip)
 $source = Join-Path $output "FLAC-Studio-$version-Source.zip"
@@ -136,7 +154,7 @@ if ($LASTEXITCODE) { throw '原始碼封存失敗。' }
 $artifacts.Add($source)
 
 if (!$PortableOnly) {
-    $msi = Join-Path $output "FLAC-Studio-$version-Windows-x64.msi"
+    $msi = Join-Path $output "FLAC-Studio-$version-x64.msi"
     if (![IO.Path]::IsPathRooted($WixSourceArchive)) { $WixSourceArchive = Join-Path $root $WixSourceArchive }
     & (Join-Path $PSScriptRoot 'build-msi.ps1') -Version $version -Payload $payload -OutputFile $msi -WixSourceArchive $WixSourceArchive
     $artifacts.Add($msi)

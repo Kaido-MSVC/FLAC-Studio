@@ -2,8 +2,9 @@
 
 #include <QtEndian>
 #include <algorithm>
-#include <array>
+#include <deque>
 #include <limits>
+#include <map>
 
 using namespace Qt::StringLiterals;
 
@@ -12,43 +13,112 @@ namespace {
 
 constexpr auto pcmGuid = QByteArrayView("\x01\x00\x00\x00\x00\x00\x10\x00\x80\x00\x00\xaa\x00\x38\x9b\x71", 16);
 constexpr std::uint64_t riffMax = std::numeric_limits<std::uint32_t>::max();
+constexpr std::uint64_t fileMax = std::numeric_limits<qint64>::max();
+constexpr unsigned maxChunks = 65536;
+constexpr unsigned ds64Size = 28;
+
+[[noreturn]] void invalidDs64()
+{
+    throw Error{coreText(QT_TRANSLATE_NOOP("StudioCore", "The RF64 or BW64 ds64 chunk is missing or invalid."))};
+}
+
+struct WaveSizes {
+    quint64 riff{};
+    quint64 data{};
+    quint64 samples{};
+    std::map<quint32, std::deque<quint64>> chunks;
+
+    quint64 takeChunkSize(quint32 id)
+    {
+        const auto entry = chunks.find(id);
+        if (entry == chunks.end()) {
+            invalidDs64();
+        }
+        const auto length = entry->second.front();
+        entry->second.pop_front();
+        if (entry->second.empty()) {
+            chunks.erase(entry);
+        }
+        return length;
+    }
+};
+
+WaveSizes readDs64(QFile& file, const Control& control)
+{
+    const auto header = readExact(file, 8);
+    const auto size = qFromLittleEndian<quint32>(header.constData() + 4);
+    if (header.first(4) != "ds64" || size < ds64Size || size > file.size() - file.pos()) {
+        invalidDs64();
+    }
+    const auto fields = readExact(file, ds64Size);
+    const auto* raw = fields.constData();
+    const auto entries = qFromLittleEndian<quint32>(raw + 24);
+    if (entries > maxChunks || size != ds64Size + quint64(entries) * 12) {
+        invalidDs64();
+    }
+    WaveSizes sizes;
+    sizes.riff = qFromLittleEndian<quint64>(raw);
+    sizes.data = qFromLittleEndian<quint64>(raw + 8);
+    sizes.samples = qFromLittleEndian<quint64>(raw + 16);
+    for (quint32 i = 0; i < entries; ++i) {
+        control.check();
+        const auto entry = readExact(file, 12);
+        const auto id = qFromLittleEndian<quint32>(entry.constData());
+        sizes.chunks[id].push_back(qFromLittleEndian<quint64>(entry.constData() + 4));
+    }
+    return sizes;
+}
 
 class WavReader final : public Reader {
 public:
     WavReader(QFile& file, const Control& control) : file_(file)
     {
-        info.format = Format::wav;
         info.fileBytes = file.size();
         const auto head = readExact(file, 12);
-        const auto end = 8 + qint64(qFromLittleEndian<quint32>(head.constData() + 4));
-        if (head.first(4) != "RIFF" || head.last(4) != "WAVE" ||
-            end != info.fileBytes || end < 12) {
+        const auto marker = head.first(4);
+        info.format = marker == "RF64" ? Format::rf64 : marker == "BW64" ? Format::bw64 : Format::wav;
+        const bool longWave = info.format != Format::wav;
+        const auto riff32 = qFromLittleEndian<quint32>(head.constData() + 4);
+        if (head.last(4) != "WAVE" || (!longWave && marker != "RIFF")) {
+            throw Error{coreText(QT_TRANSLATE_NOOP("StudioCore", "The RIFF/WAVE header or file length is invalid."))};
+        }
+        auto sizes = longWave ? readDs64(file, control) : WaveSizes{};
+        const auto riffLength = longWave && riff32 == riffMax ? sizes.riff : riff32;
+        const auto end = info.fileBytes;
+        if (riffLength != quint64(end - 8)) {
             throw Error{coreText(QT_TRANSLATE_NOOP("StudioCore", "The RIFF/WAVE header or file length is invalid."))};
         }
 
         bool foundFormat = false;
         qint64 dataOffset = -1;
-        std::uint32_t dataBytes{};
-        int chunks = 0;
+        quint64 dataBytes{};
+        unsigned chunks = 0;
         bool skippedExtra = false;
+        bool skippedBroadcast = false;
         ContainerTags metadata;
         while (file.pos() < end) {
             control.check();
-            if (end - file.pos() < 8 || ++chunks > 65536) {
+            if (end - file.pos() < 8 || ++chunks > maxChunks) {
                 throw Error{coreText(QT_TRANSLATE_NOOP("StudioCore", "A WAV chunk header is incomplete or there are too many chunks."))};
             }
             const auto header = readExact(file, 8);
             const auto id = header.first(4);
-            const auto length = qFromLittleEndian<quint32>(header.constData() + 4);
-            const auto next = file.pos() + length + (length & 1U);
-            if (next > end) {
+            quint64 length = qFromLittleEndian<quint32>(header.constData() + 4);
+            if (longWave && length == riffMax) {
+                length = id == "data" ? sizes.data : sizes.takeChunkSize(qFromLittleEndian<quint32>(header.constData()));
+            }
+            const auto left = quint64(end - file.pos());
+            if (length > left || (length & 1) > left - length) {
                 throw Error{coreText(QT_TRANSLATE_NOOP("StudioCore", "A WAV chunk extends past the end of the file."))};
             }
-            if (id == "fmt ") {
+            const auto next = file.pos() + qint64(length + (length & 1));
+            if (longWave && id == "ds64") {
+                invalidDs64();
+            } else if (id == "fmt ") {
                 if (foundFormat || length < 16) {
                     throw Error{coreText(QT_TRANSLATE_NOOP("StudioCore", "The WAV fmt chunk is duplicated or incomplete."))};
                 }
-                parseFormat(readExact(file, std::min(length, 40U)), length);
+                parseFormat(readExact(file, qint64(std::min<quint64>(length, 40))), length);
                 foundFormat = true;
             } else if (id == "data") {
                 if (dataOffset >= 0) {
@@ -72,7 +142,10 @@ public:
                 } else {
                     mapped = metadata.read(file, id, length, info.format, control);
                 }
-                skippedExtra |= !mapped;
+                const bool broadcast = id == "bext" || id == "axml" || id == "bxml" ||
+                    id == "sxml" || id == "chna" || id == "iXML";
+                skippedBroadcast |= broadcast;
+                skippedExtra |= !mapped && !broadcast && id != "JUNK";
                 const auto name = QString::fromLatin1(id.toHex(' '));
                 if (!std::ranges::any_of(info.metadata, [&](const Text& item) { return item.display() == name; }) && info.metadata.size() < 64) {
                     info.metadata.append(name);
@@ -81,17 +154,37 @@ public:
             seek(file, next);
         }
 
+        if (!sizes.chunks.empty()) {
+            invalidDs64();
+        }
         if (!foundFormat || dataOffset < 0 || dataBytes % frameBytes_) {
             throw Error{coreText(QT_TRANSLATE_NOOP("StudioCore", "The WAV has no PCM data or the data is not aligned to a sample frame."))};
         }
         if (skippedExtra) {
             info.warnings.append(coreText(QT_TRANSLATE_NOOP("StudioCore", "Extra RIFF chunks from the WAV will not be copied.")));
         }
+        if (skippedBroadcast) {
+            info.warnings.append(coreText(QT_TRANSLATE_NOOP("StudioCore", "BWF or ADM metadata will not be copied.")));
+        }
         metadata.finish(*this, control);
-        info.metadataBytes = end - dataBytes;
+        info.metadataBytes = end - qint64(dataBytes);
         info.frames = dataBytes / frameBytes_;
+        if (info.format == Format::rf64 && sizes.samples && sizes.samples != info.frames) {
+            invalidDs64();
+        }
         remaining_ = info.frames;
-        seek(file, dataOffset);
+        dataOffset_ = dataOffset;
+        seek(file, dataOffset_);
+    }
+
+    bool seekFrame(std::uint64_t frame) override
+    {
+        if (frame > info.frames) {
+            return false;
+        }
+        seek(file_, dataOffset_ + qint64(frame * frameBytes_));
+        remaining_ = info.frames - frame;
+        return true;
     }
 
     std::span<const std::int32_t> next() override
@@ -127,7 +220,9 @@ public:
     }
 
 private:
-    void parseFormat(const QByteArray& data, std::uint32_t length)
+    qint64 dataOffset_{};
+
+    void parseFormat(const QByteArray& data, quint64 length)
     {
         const auto* raw = data.constData();
         const auto tag = qFromLittleEndian<quint16>(raw);
@@ -152,6 +247,9 @@ private:
             }
         } else if (tag == 1 && (spec.channels == 1 || spec.channels == 2)) {
             spec.channelMask = defaultMask(spec.channels);
+        } else if (tag == 1 && info.format == Format::bw64) {
+            // BW64 可用 ADM 描述聲道。這裡保留 PCM 順序，不推測揚聲器位置。
+            spec.channelMask = 0;
         } else {
             throw Error{coreText(QT_TRANSLATE_NOOP("StudioCore", "Only integer PCM is supported. Multichannel WAV requires a standard channel mask."))};
         }
@@ -173,8 +271,9 @@ private:
 
 class WavWriter final : public Writer {
 public:
-    WavWriter(QFile& file, const AudioInfo& input, QByteArrayView metadata)
-        : file_(file), spec_(input.spec)
+    WavWriter(QFile& file, const AudioInfo& input, QByteArrayView metadata, Format format,
+              qint64 availableBytes)
+        : file_(file), spec_(input.spec), format_(format)
     {
 
         if (spec_.channelMask && unsigned(std::popcount(spec_.channelMask)) != spec_.channels) {
@@ -200,9 +299,23 @@ public:
         }
         header.append(metadata);
         header.append("data\0\0\0\0", 8);
-        overhead_ = std::uint64_t(header.size() - 8);
-        if (!fits(input.frames * frameBytes_)) {
-            throw Error{coreText(QT_TRANSLATE_NOOP("StudioCore", "The output exceeds the RIFF WAV size limit. RF64 is unsupported."))};
+        headerBytes_ = quint64(header.size());
+        if (input.frames > fileMax / frameBytes_) {
+            fileLimit();
+        }
+        const auto expectedBytes = input.frames * frameBytes_;
+        const bool reserveDs64 = format_ == Format::rf64 || format_ == Format::bw64 ||
+            (format_ == Format::wavAuto && (!input.frames || !fitsRiff(expectedBytes)));
+        if (reserveDs64) {
+            header.insert(12, QByteArray("JUNK\x1c\0\0\0", 8) + QByteArray(ds64Size, '\0'));
+            headerBytes_ = quint64(header.size());
+        }
+        if (format_ == Format::wav && !fitsRiff(expectedBytes)) {
+            riffLimit();
+        }
+        checkFileSize(expectedBytes);
+        if (availableBytes >= 0 && fileSize(expectedBytes) > quint64(availableBytes)) {
+            throw Error{coreText(QT_TRANSLATE_NOOP("StudioCore", "There is not enough free disk space for the output."))};
         }
         write(file_, header);
     }
@@ -210,11 +323,14 @@ public:
     void push(std::span<const std::int32_t> samples) override
     {
         const auto bytes = packPcm(samples, containerBytes_, containerBytes_ == 1, containerBytes_ * 8 - spec_.bits);
-        dataBytes_ += std::uint64_t(bytes.size());
-        if (!fits(dataBytes_)) {
-            throw Error{coreText(QT_TRANSLATE_NOOP("StudioCore", "The output exceeds the RIFF WAV size limit."))};
+        // dataBytes_ 已在上一輪限制於 qint64，這次只加上固定區塊大小。
+        const auto next = dataBytes_ + quint64(bytes.size());
+        if (format_ == Format::wav && !fitsRiff(next)) {
+            riffLimit();
         }
+        checkFileSize(next);
         write(file_, bytes);
+        dataBytes_ = next;
     }
 
     void finish() override
@@ -223,24 +339,56 @@ public:
         if (pad) {
             write(file_, QByteArrayView("\0", 1));
         }
+        const bool longWave = format_ == Format::rf64 || format_ == Format::bw64 ||
+            (format_ == Format::wavAuto && !fitsRiff(dataBytes_));
+        const auto riffSize = fileSize(dataBytes_) - 8;
+        QByteArray header = longWave ? QByteArray(format_ == Format::bw64 ? "BW64" : "RF64")
+                                    : QByteArray("RIFF");
+        appendLe(header, longWave ? riffMax : riffSize, 4);
+        if (longWave) {
+            header.append("WAVEds64", 8);
+            appendLe(header, ds64Size, 4);
+            appendLe(header, riffSize, 8);
+            appendLe(header, dataBytes_, 8);
+            // BW64 將 RF64 的取樣數欄位保留為零。
+            appendLe(header, format_ == Format::bw64 ? 0 : dataBytes_ / frameBytes_, 8);
+            appendLe(header, 0, 4);
+        }
+        seek(file_, 0);
+        write(file_, header);
         QByteArray size;
-        appendLe(size, std::uint32_t(overhead_ + dataBytes_ + pad), 4);
-        seek(file_, 4);
-        write(file_, size);
-        size.clear();
-        appendLe(size, std::uint32_t(dataBytes_), 4);
-        seek(file_, qint64(overhead_ + 4));
+        appendLe(size, longWave ? riffMax : dataBytes_, 4);
+        seek(file_, qint64(headerBytes_ - 4));
         write(file_, size);
     }
 
 private:
-    bool fits(std::uint64_t bytes) const { return overhead_ + bytes + (bytes & 1) <= riffMax; }
+    quint64 fileSize(quint64 bytes) const { return headerBytes_ + bytes + (bytes & 1); }
+    bool fitsRiff(quint64 bytes) const { return fileSize(bytes) - 8 <= riffMax; }
+
+    void checkFileSize(quint64 bytes) const
+    {
+        if (fileSize(bytes) > fileMax) {
+            fileLimit();
+        }
+    }
+
+    [[noreturn]] static void fileLimit()
+    {
+        throw Error{coreText(QT_TRANSLATE_NOOP("StudioCore", "The WAV output exceeds the supported file offset range."))};
+    }
+
+    [[noreturn]] static void riffLimit()
+    {
+        throw Error{coreText(QT_TRANSLATE_NOOP("StudioCore", "The output exceeds the RIFF WAV size limit. Choose automatic WAV, RF64, or BW64."))};
+    }
 
     QFile& file_;
     AudioSpec spec_;
+    Format format_;
     unsigned frameBytes_{};
     unsigned containerBytes_{};
-    std::uint64_t overhead_{};
+    std::uint64_t headerBytes_{};
     std::uint64_t dataBytes_{};
 };
 
@@ -251,9 +399,10 @@ std::unique_ptr<Reader> openWav(QFile& file, const Control& control)
     return std::make_unique<WavReader>(file, control);
 }
 
-std::unique_ptr<Writer> makeWav(QFile& file, const AudioInfo& input, QByteArrayView metadata)
+std::unique_ptr<Writer> makeWav(QFile& file, const AudioInfo& input, QByteArrayView metadata,
+                                Format format, qint64 availableBytes)
 {
-    return std::make_unique<WavWriter>(file, input, metadata);
+    return std::make_unique<WavWriter>(file, input, metadata, format, availableBytes);
 }
 
 } // namespace studio::detail

@@ -1,6 +1,7 @@
 #include "options.hpp"
 #include "language.hpp"
 #include "benchmark.hpp"
+#include "flac_edit.hpp"
 
 #include <QCommandLineParser>
 #include <QCoreApplication>
@@ -54,6 +55,25 @@ void print(const QString& text, bool error = false)
     std::fwrite(bytes.constData(), 1, std::size_t(bytes.size()), error ? stderr : stdout);
 }
 
+// 終端文字中的來源資料（標籤、路徑、設定檔內容）以可見形式呈現控制字元、行分隔及方向覆寫。
+QString visible(const QString& text)
+{
+    QString result;
+    result.reserve(text.size());
+    for (const auto character : text) {
+        const auto value = character.unicode();
+        if (character.category() == QChar::Other_Control || value == 0x2028 || value == 0x2029 ||
+            (value >= 0x202a && value <= 0x202e) || (value >= 0x2066 && value <= 0x2069)) {
+            result += u"\\u%1"_s.arg(unsigned(value), 4, 16, QChar(u'0'));
+        } else {
+            result += character;
+        }
+    }
+    return result;
+}
+
+QString visible(const Text& text) { return visible(text.display()); }
+
 void json(const QJsonObject& result)
 {
     print(QString::fromUtf8(QJsonDocument(result).toJson(QJsonDocument::Indented)));
@@ -82,7 +102,7 @@ void showPcm(const PcmReport& report)
         .arg(info.spec.rate).arg(info.spec.bits).arg(info.frames)
         .arg(QString::fromLatin1(report.pcmMd5.toHex()), QString::fromLatin1(report.pcmSha256.toHex())));
     for (const auto& warning : info.warnings) {
-        print(warning.display() + u'\n', true);
+        print(visible(warning) + u'\n', true);
     }
 }
 
@@ -97,21 +117,10 @@ void showInfo(const AudioInfo& info)
         print(displayStrings(info.metadata).join(u" · "_s) + u'\n');
     }
     for (const auto& tag : info.comments) {
-        QString visible;
-        visible.reserve(tag.size());
-        for (const auto character : tag) {
-            const auto value = character.unicode();
-            if (character.category() == QChar::Other_Control || value == 0x2028 || value == 0x2029 ||
-                (value >= 0x202a && value <= 0x202e) || (value >= 0x2066 && value <= 0x2069)) {
-                visible += u"\\u%1"_s.arg(unsigned(value), 4, 16, QChar(u'0'));
-            } else {
-                visible += character;
-            }
-        }
-        print(visible + u'\n');
+        print(visible(tag) + u'\n');
     }
     for (const auto& warning : info.warnings) {
-        print(warning.display() + u'\n', true);
+        print(visible(warning) + u'\n', true);
     }
 }
 
@@ -154,6 +163,127 @@ BatchLimits batchLimitsFrom(const QCommandLineParser& parser)
             unsignedArg(parser.value(u"memory"_s), 16, 65536)};
 }
 
+QList<TagChange> tagOptions(const QCommandLineParser& parser)
+{
+    QList<TagChange> edits;
+    for (const auto& [option, mode] : {std::pair{u"set-tag"_s, TagAction::set},
+                                     std::pair{u"append-tag"_s, TagAction::append}}) {
+        for (const auto& tag : parser.values(option)) {
+            const auto split = tag.indexOf(u'=');
+            if (split <= 0) {
+                throw Usage{cliText(QT_TRANSLATE_NOOP("StudioCli", "Tag values must use KEY=VALUE."))};
+            }
+            const auto key = tag.first(split);
+            const auto value = tag.sliced(split + 1);
+            const auto existing = std::ranges::find_if(edits, [&](const TagChange& edit) {
+                return edit.action == mode && edit.key.compare(key, Qt::CaseInsensitive) == 0;
+            });
+            if (existing == edits.end()) {
+                edits.append(TagChange{mode, key, {value}});
+            } else {
+                existing->values.append(value);
+            }
+        }
+    }
+    for (const auto& key : parser.values(u"remove-tag"_s)) {
+        edits.append(TagChange{TagAction::remove, key, {}});
+    }
+    if (edits.isEmpty()) {
+        throw Usage{cliText(QT_TRANSLATE_NOOP("StudioCli", "Specify at least one tag change."))};
+    }
+    return edits;
+}
+
+QJsonObject metadataResult(const QString& output, const FlacEditResult& result)
+{
+    return {{u"output"_s, output}, {u"pcm"_s, toJson(result.pcm)},
+            {u"audio_sha256"_s, QString::fromLatin1(result.audioSha256.toHex())},
+            {u"audio_offset_preserved"_s, result.audioOffsetPreserved}, {u"pcm_equal"_s, true}};
+}
+
+std::optional<int> metadataCommand(const QStringList& args, const QCommandLineParser& parser,
+                                   const Control& control)
+{
+    const auto& command = args.first();
+    const bool structured = parser.isSet(u"json"_s);
+    if ((command == u"tags" || command == u"cover-list") && args.size() == 2) {
+        const auto metadata = readFlacMetadata(args[1], control);
+        if (command == u"tags") {
+            json({{u"tags"_s, QJsonArray::fromStringList(metadata.comments)}});
+        } else {
+            QJsonArray pictures;
+            for (const auto& cover : metadata.covers) {
+                pictures.append(QJsonObject{{u"index"_s, pictures.size() + 1}, {u"type"_s, qint64(cover.type)},
+                    {u"mime"_s, QString::fromLatin1(cover.mime)}, {u"description"_s, cover.description},
+                    {u"width"_s, qint64(cover.width)}, {u"height"_s, qint64(cover.height)},
+                    {u"bytes"_s, cover.data.size()}});
+            }
+            json({{u"pictures"_s, pictures}});
+        }
+        return 0;
+    }
+    if (command == u"tag-batch" && args.size() >= 2 && parser.isSet(u"output-dir"_s)) {
+        const auto jobs = editFlacBatch(args.sliced(1), parser.value(u"output-dir"_s), tagOptions(parser), control);
+        QJsonArray items;
+        int failed = 0;
+        for (const auto& job : jobs) {
+            if (job.result) {
+                if (structured) {
+                    items.append(metadataResult(job.output, *job.result));
+                } else {
+                    print(StudioCli::tr("Verified and saved %1\n").arg(visible(job.output)));
+                }
+            } else {
+                ++failed;
+                if (structured) {
+                    items.append(QJsonObject{{u"input"_s, job.source}, {u"error"_s, job.error.legacy()}});
+                } else {
+                    print(visible(job.source) + u'\n' + visible(job.error) + u'\n', true);
+                }
+            }
+        }
+        if (structured) {
+            json({{u"items"_s, items}, {u"failed"_s, failed}});
+        }
+        return failed ? 3 : 0;
+    }
+    if (command == u"cover-export" && args.size() == 4) {
+        const auto metadata = readFlacMetadata(args[1], control);
+        const auto index = unsignedArg(args[2], 1, 1024) - 1;
+        if (index >= metadata.covers.size()) {
+            throw Usage{cliText(QT_TRANSLATE_NOOP("StudioCli", "The picture index is out of range."))};
+        }
+        exportFlacCover(metadata.covers[index], args[3], control);
+        structured ? json({{u"output"_s, args[3]}}) : print(StudioCli::tr("Verified and saved %1\n").arg(visible(args[3])));
+        return 0;
+    }
+    FlacEdit edit;
+    if (command == u"tag-edit" && args.size() == 3) {
+        edit.tags = tagOptions(parser);
+    } else if ((command == u"cover-add" && args.size() == 4) ||
+               (command == u"cover-replace" && args.size() == 5) ||
+               (command == u"cover-remove" && args.size() == 4)) {
+        CoverChange change;
+        if (command != u"cover-add") {
+            change.index = unsignedArg(args[3], 1, 1024) - 1;
+        }
+        if (command != u"cover-remove") {
+            const auto type = unsignedArg(parser.value(u"picture-type"_s), 0, 20);
+            change.image = importFlacCover(args.last(), type, parser.value(u"description"_s));
+        }
+        edit.covers.append(std::move(change));
+    } else {
+        return {};
+    }
+    const auto result = writeFlacEdit(args[1], args[2], edit, control);
+    if (structured) {
+        json(metadataResult(args[2], result));
+    } else {
+        print(StudioCli::tr("Verified and saved %1\n").arg(visible(args[2])));
+        showPcm(result.pcm);
+    }
+    return 0;
+}
 
 int execute(const QCommandLineParser& parser)
 {
@@ -164,6 +294,9 @@ int execute(const QCommandLineParser& parser)
     const auto command = args.first();
     const auto structured = parser.isSet(u"json"_s);
     const Control control{stop.get_token(), {}, {}};
+    if (const auto result = metadataCommand(args, parser, control)) {
+        return *result;
+    }
     if (command == u"info" && args.size() == 2) {
         const auto result = inspect(args[1], control);
         structured ? json(toJson(result)) : showInfo(result);
@@ -183,15 +316,25 @@ int execute(const QCommandLineParser& parser)
         }
         return 0;
     }
+    const auto outputFormat = [&] {
+        const auto name = parser.value(u"format"_s);
+        const auto format = name.compare(u"auto", Qt::CaseInsensitive) == 0
+            ? std::optional{Format::wavAuto} : formatFromSuffix(name);
+        if (!format || *format == Format::aifc) {
+            throw Usage{cliText(QT_TRANSLATE_NOOP("StudioCli", "--format requires flac, wav, auto, rf64, bw64, or aiff."))};
+        }
+        return *format;
+    };
     if (command == u"convert" && args.size() == 3) {
-        const auto result = convert(args[1], args[2], optionsFrom(parser), control);
+        const auto format = parser.isSet(u"format"_s) ? std::optional{outputFormat()} : std::nullopt;
+        const auto result = convert(args[1], args[2], optionsFrom(parser), control, format);
         if (structured) {
             json(toJson(result));
         } else {
-            print(StudioCli::tr("Verified and saved %1\n").arg(result.output));
+            print(StudioCli::tr("Verified and saved %1\n").arg(visible(result.output)));
             showPcm(result.pcm);
             for (const auto& warning : result.warnings) {
-                print(warning.display() + u'\n', true);
+                print(visible(warning) + u'\n', true);
             }
         }
         return 0;
@@ -209,18 +352,15 @@ int execute(const QCommandLineParser& parser)
                 throw Usage{cliText(QT_TRANSLATE_NOOP("StudioCli", "A batch supports up to 20,000 files."))};
             }
         }
-        const auto format = formatFromSuffix(parser.value(u"format"_s));
-        if (!format || *format == Format::aifc) {
-            throw Usage{cliText(QT_TRANSLATE_NOOP("StudioCli", "--format requires flac, wav, or aiff."))};
-        }
+        const auto format = outputFormat();
         const auto limits = batchLimitsFrom(parser);
         auto options = optionsFrom(parser);
-        if (*format != Format::flac) {
+        if (format != Format::flac) {
             options = {};
         }
         parallelFileCount(options, limits);
         const auto jobs = planBatch(inputs, parser.value(u"output-dir"_s),
-            *format, parser.isSet(u"preserve-folders"_s),
+            format, parser.isSet(u"preserve-folders"_s),
             parser.isSet(u"suffix"_s) ? Collision::suffix : Collision::report, control);
         const auto results = runBatch(jobs, options, limits, control);
         int failed = 0;
@@ -232,12 +372,12 @@ int execute(const QCommandLineParser& parser)
             if (structured) {
                 entries.append(toJson(result));
             } else if (result.conversion) {
-                print(StudioCli::tr("Done  %1\n").arg(result.job.output));
+                print(StudioCli::tr("Done  %1\n").arg(visible(result.job.output)));
                 for (const auto& warning : result.conversion->warnings) {
-                    print(warning.display() + u'\n', true);
+                    print(visible(warning) + u'\n', true);
                 }
             } else {
-                print(u"%1  %2\n"_s.arg(result.job.input, result.error.display()), true);
+                print(u"%1  %2\n"_s.arg(visible(result.job.input), visible(result.error)), true);
             }
         }
         if (structured) {
@@ -274,16 +414,16 @@ int execute(const QCommandLineParser& parser)
             for (const auto& trial : result.trials) {
                 if (const auto& info = trial.result) {
                     print(StudioCli::tr("%1  %2 bytes (%3%)  saved %4 bytes  %5 ms  %6×  PCM verified\n")
-                        .arg(trial.candidate.name.display()).arg(info->outputBytes)
+                        .arg(visible(trial.candidate.name)).arg(info->outputBytes)
                         .arg(double(info->outputBytes) * 100.0 / double(result.inputBytes), 0, 'f', 2)
                         .arg(result.inputBytes - info->outputBytes)
                         .arg(encodeMilliseconds(*info), 0, 'f', 1).arg(encodeSpeed(*info), 0, 'f', 2));
                 } else {
-                    print(u"%1  %2\n"_s.arg(trial.candidate.name.display(), trial.error.display()), true);
+                    print(u"%1  %2\n"_s.arg(visible(trial.candidate.name), visible(trial.error)), true);
                 }
             }
             if (result.best) {
-                print(StudioCli::tr("Smallest output  %1\n").arg(result.trials[*result.best].candidate.name.display()));
+                print(StudioCli::tr("Smallest output  %1\n").arg(visible(result.trials[*result.best].candidate.name)));
             }
             if (result.cancelled || result.timedOut) {
                 print(result.cancelled ? StudioCli::tr("Benchmark canceled.\n") : StudioCli::tr("Benchmark time limit reached.\n"), true);
@@ -304,7 +444,7 @@ int execute(const QCommandLineParser& parser)
 
 void configure(QCommandLineParser& parser)
 {
-    parser.setApplicationDescription(StudioCli::tr("FLAC Studio lossless audio tool\n  convert <source> <output.wav|.flac|.aiff>\n  info <audio>\n  verify <audio> [comparison audio]\n  batch <file or folder>... --output-dir <folder>\n  benchmark <audio> [--levels 0,5,8 | --candidate profile.json | --search]\n  profile-save <profile.json>"));
+    parser.setApplicationDescription(StudioCli::tr("FLAC Studio lossless audio tool\n  convert <source> <output.wav|.rf64|.bw64|.flac|.aiff>\n  info <audio>\n  verify <audio> [comparison audio]\n  batch <file or folder>... --output-dir <folder>\n  benchmark <audio> [--levels 0,5,8 | --candidate profile.json | --search]\n  profile-save <profile.json>"));
     parser.addHelpOption();
     parser.addVersionOption();
     parser.addOptions({
@@ -315,8 +455,13 @@ void configure(QCommandLineParser& parser)
         {u"output-dir"_s, StudioCli::tr("Batch output folder."), StudioCli::tr("path")},
         {u"recursive"_s, StudioCli::tr("Search source subfolders recursively.")},
         {u"preserve-folders"_s, StudioCli::tr("Preserve the source folder structure.")},
+        {u"set-tag"_s, StudioCli::tr("Set a FLAC tag. Repeat the key for multiple values."), u"KEY=VALUE"_s},
+        {u"append-tag"_s, StudioCli::tr("Append a value to a FLAC tag."), u"KEY=VALUE"_s},
+        {u"remove-tag"_s, StudioCli::tr("Remove all values of a FLAC tag."), u"KEY"_s},
+        {u"picture-type"_s, StudioCli::tr("FLAC picture type (0–20)."), u"0–20"_s, u"3"_s},
+        {u"description"_s, StudioCli::tr("Description for an imported FLAC picture."), u"text"_s},
         {u"suffix"_s, StudioCli::tr("Add a numeric suffix to resolve name conflicts.")},
-        {u"format"_s, StudioCli::tr("Batch output format: flac, wav, or aiff."), StudioCli::tr("format"), u"flac"_s},
+        {u"format"_s, StudioCli::tr("Output format: flac, wav, auto (WAV or RF64), rf64, bw64, or aiff."), StudioCli::tr("format"), u"flac"_s},
         {u"jobs"_s, StudioCli::tr("Maximum number of concurrent files."), StudioCli::tr("count"), u"2"_s},
         {u"cpu"_s, StudioCli::tr("Batch CPU thread limit. 0 selects automatically."), StudioCli::tr("count"), u"0"_s},
         {u"levels"_s, StudioCli::tr("Comma-separated compression levels to benchmark."), u"0,5,8"_s},
@@ -331,6 +476,13 @@ void configure(QCommandLineParser& parser)
         const auto value = setting.type == SettingType::boolean ? u"true|false"_s : StudioCli::tr("value");
         parser.addOption({QString::fromLatin1(setting.key), QCoreApplication::translate("StudioCore", setting.help), value});
     }
+    parser.setApplicationDescription(parser.applicationDescription() +
+        u"\n  tags <source.flac>\n  tag-edit <source.flac> <copy.flac> --set-tag KEY=VALUE\n"
+        "  tag-batch <source.flac>... --output-dir <folder> --set-tag KEY=VALUE\n"
+        "  cover-list <source.flac>\n  cover-add <source.flac> <copy.flac> <image>\n"
+        "  cover-replace <source.flac> <copy.flac> <index> <image>\n"
+        "  cover-remove <source.flac> <copy.flac> <index>\n"
+        "  cover-export <source.flac> <index> <image>"_s);
     parser.addPositionalArgument(StudioCli::tr("command"), StudioCli::tr("Operation and file paths."), StudioCli::tr("<command> [files…]"));
 }
 
@@ -346,7 +498,7 @@ int main(int argc, char** argv)
     QCommandLineParser initial;
     configure(initial);
     if (!initial.parse(app.arguments())) {
-        print(initial.errorText() + u'\n', true);
+        print(visible(initial.errorText()) + u'\n', true);
         return 2;
     }
     const auto selected = parseLanguage(initial.value(u"lang"_s));
@@ -355,7 +507,7 @@ int main(int argc, char** argv)
         if (initial.isSet(u"json"_s)) {
             json({{u"error"_s, error.legacy()}, {u"exit_code"_s, 2}});
         } else {
-            print(error.display() + u'\n', true);
+            print(visible(error) + u'\n', true);
         }
         return 2;
     }
@@ -397,7 +549,7 @@ int main(int argc, char** argv)
         if (parser.isSet(u"json"_s)) {
             json({{u"error"_s, error.legacy()}, {u"exit_code"_s, code}});
         } else {
-            print(error.display() + u'\n', true);
+            print(visible(error) + u'\n', true);
         }
     }
     return code;

@@ -1,6 +1,8 @@
 #include "options.hpp"
 #include "batch.hpp"
 #include "io.hpp"
+#include "flac_edit.hpp"
+#include "playback.hpp"
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDir>
@@ -300,6 +302,46 @@ void testForcedExit(const QString& root, const QString& input)
 }
 
 
+void checkPlayback(const QString& path, const QByteArray& expected, unsigned frameBytes)
+{
+    const auto before = readFile(path);
+    PlaybackSource player(path);
+    const auto total = player.info().frames;
+    QByteArray decoded;
+    for (auto pcm = player.nextPcm(); !pcm.isEmpty(); pcm = player.nextPcm()) {
+        decoded += pcm;
+    }
+    require(decoded == expected, "playback PCM differs from independently expanded source");
+    require(player.seekFrame(0), "rewind after playback");
+    for (const auto frame : {total - 1, total / 2, std::uint64_t(1), total / 3, std::uint64_t(0)}) {
+        require(player.seekFrame(frame), "playback frame seek failed");
+        const auto pcm = player.nextPcm();
+        require(!pcm.isEmpty() && pcm == expected.sliced(qsizetype(frame * frameBytes), pcm.size()),
+            "playback seek did not start on the requested frame");
+    }
+    require(readFile(path) == before, "playback modified the source");
+}
+
+void checkLargePlayback(const QString& wavePath, const QString& flacPath)
+{
+    PlaybackSource wave(wavePath);
+    PlaybackSource flac(flacPath);
+    const auto total = wave.info().frames;
+    require(isWaveFormat(wave.info().format) && wave.info().fileBytes > (qint64(1) << 32) &&
+        wave.info().spec == flac.info().spec && (!flac.info().frames || total == flac.info().frames),
+        "large playback fixture pair does not describe the same audio");
+    require(flac.info().frames, "large playback seek requires the FLAC total in STREAMINFO");
+    for (const auto frame : {total / 2 + 32768, total - 3, total / 4, total / 2 + 17, total - 1, std::uint64_t(0)}) {
+        require(wave.seekFrame(frame) && flac.seekFrame(frame), "large playback seek failed");
+        const auto a = wave.nextPcm();
+        const auto b = flac.nextPcm();
+        const auto length = std::min(a.size(), b.size());
+        require(length > 0 && a.first(length) == b.first(length), "large playback seek is not sample-exact");
+        std::printf("frame=%llu compared_pcm_bytes=%lld\n", static_cast<unsigned long long>(frame),
+            static_cast<long long>(length));
+    }
+}
+
 void run(const QString& root)
 {
     constexpr std::array configs{
@@ -322,6 +364,29 @@ void run(const QString& root)
         require(convert(flac, roundtrip).pcm.pcmSha256 == first.pcm.pcmSha256, "FLAC to WAV");
         require(convert(flac, recompressed).pcm.pcmSha256 == first.pcm.pcmSha256, "FLAC recompress");
         require(compare(wav, roundtrip).pcmMd5 == expected, "sample comparison");
+        const auto width = bits / 8;
+        const auto outputWidth = bits <= 16 ? 2U : 4U;
+        const auto dataOffset = channels > 2 ? 68 : 44;
+        QByteArray playback;
+        for (unsigned sample = 0; sample < 24999 * channels; ++sample) {
+            const auto source = original.sliced(dataOffset + sample * width, width);
+            playback.append(outputWidth - width, '\0');
+            if (bits == 8) {
+                playback.append(char(static_cast<unsigned char>(source[0]) ^ 0x80));
+            } else {
+                playback.append(source);
+            }
+        }
+        checkPlayback(wav, playback, outputWidth * channels);
+        checkPlayback(flac, playback, outputWidth * channels);
+        if (index == 1) {
+            const auto rf64 = stem + u".rf64"_s;
+            const auto bw64 = stem + u".bw64"_s;
+            static_cast<void>(convert(flac, rf64));
+            static_cast<void>(convert(flac, bw64));
+            checkPlayback(rf64, playback, outputWidth * channels);
+            checkPlayback(bw64, playback, outputWidth * channels);
+        }
         require(readFile(wav) == original, "source changed");
         ++index;
     }
@@ -351,6 +416,11 @@ void run(const QString& root)
     const auto floatWav = root + u"/浮點.wav"_s;
     fixture(floatWav, 32, 2, 48000, 128, 10, 3);
     reject([&] { inspect(floatWav); }, "float WAV accepted");
+    reject([&] { PlaybackSource player(floatWav); }, "playback accepted float WAV");
+    reject([&] {
+        PlaybackSource player(bad);
+        while (!player.nextPcm().isEmpty()) {}
+    }, "playback accepted a truncated FLAC stream");
     const auto truncatedWav = root + u"/截斷.wav"_s;
     writeFile(truncatedWav, readFile(wav).first(43));
     reject([&] { verify(truncatedWav); }, "truncated WAV accepted");
@@ -381,6 +451,19 @@ void run(const QString& root)
         require(!QFile::exists(cancelledAiff) && readFile(wav) == originalWav,
             "cancelled AIFF committed or changed the input");
     }
+    std::stop_source stopRf64;
+    const auto cancelledRf64 = root + u"/取消.rf64"_s;
+    try {
+        convert(flac, cancelledRf64, {}, {stopRf64.get_token(), [&](Progress p) {
+            if (p.phase == Phase::committing) {
+                stopRf64.request_stop();
+            }
+        }, {}});
+        require(false, "RF64 cancellation before commit ignored");
+    } catch (const Cancelled&) {
+        require(!QFile::exists(cancelledRf64) && readFile(flac) == originalFlac,
+            "cancelled RF64 committed or changed the input");
+    }
     const auto raced = root + u"/衝突.flac"_s;
     reject([&] {
         convert(wav, raced, {}, {{}, [&](Progress p) {
@@ -390,6 +473,24 @@ void run(const QString& root)
         }, {}});
     }, "output collision during commit accepted");
     require(readFile(raced) == "existing", "late collision clobbered target");
+    const auto edited = root + u"/中繼資料取消.flac"_s;
+    FlacEdit changes;
+    changes.tags.append(TagChange{TagAction::set, u"TITLE"_s, {u"臺灣 · 日本語"_s}});
+    std::stop_source stopEdit;
+    try {
+        writeFlacEdit(flac, edited, changes, {stopEdit.get_token(), [&](Progress progress) {
+            if (progress.phase == Phase::committing) {
+                stopEdit.request_stop();
+            }
+        }, {}});
+        require(false, "metadata cancellation before commit ignored");
+    } catch (const Cancelled&) {
+        require(!QFile::exists(edited) && readFile(flac) == originalFlac,
+            "cancelled metadata edit committed or changed the input");
+    }
+    changes.expectedRevision = QByteArray(32, '\xff');
+    reject([&] { writeFlacEdit(flac, edited, changes); }, "stale FLAC metadata revision accepted");
+    require(!QFile::exists(edited), "stale metadata edit created output");
     require(QDir(root).entryList({u"*.part"_s}, QDir::Files | QDir::Hidden).isEmpty(), "temporary file leaked");
 }
 
@@ -398,6 +499,15 @@ void run(const QString& root)
 int main(int argc, char** argv)
 {
     QCoreApplication app(argc, argv);
+    if (app.arguments().size() == 4 && app.arguments()[1] == u"--playback-large") {
+        try {
+            checkLargePlayback(app.arguments()[2], app.arguments()[3]);
+            return EXIT_SUCCESS;
+        } catch (const Error& error) {
+            std::fprintf(stderr, "%s\n", error.message.display().toUtf8().constData());
+            return EXIT_FAILURE;
+        }
+    }
     if (app.arguments().size() == 4 && app.arguments()[1] == u"--hold-temp") {
         try {
             convert(app.arguments()[2], app.arguments()[3], {}, {{}, [](Progress) {

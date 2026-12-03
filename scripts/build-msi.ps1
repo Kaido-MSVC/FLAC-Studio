@@ -63,30 +63,15 @@ try {
         '-d', "StudioBanner=$(Join-Path $package 'banner.png')",
         '-d', "StudioWelcome=$(Join-Path $package 'welcome.png')",
         '-b', "studio=$Payload")
-    $cultures = [ordered]@{'en-us' = '1033'; 'zh-tw' = '1028'; 'ja-jp' = '1041'}
     $base = Join-Path $work 'en-us.msi'
-    foreach ($culture in $cultures.Keys) {
-        $license = Join-Path $work "$culture.rtf"
-        $notice = Get-Content -Raw -LiteralPath (Join-Path $package "license-notice.$culture.txt")
-        $licenseText = @($studioLicense.TrimEnd([char]13, [char]10), $notice.TrimEnd(), $wixNotice) -join ($newline * 2)
-        [IO.File]::WriteAllText($license, (ConvertTo-LicenseRtf $licenseText), [Text.Encoding]::ASCII)
-        $localized = Join-Path $work "$culture.msi"
-        & wix @common -culture $culture -loc (Join-Path $package "FLACStudio.$culture.wxl") -d "StudioLicenseRtf=$license" -out $localized
-        if ($LASTEXITCODE) { throw "WiX 無法建置 $culture 安裝介面。" }
-        & wix msi validate $localized
-        if ($LASTEXITCODE) { throw "$culture MSI 未通過 Windows Installer ICE 檢查。" }
-        if ($culture -ne 'en-us') {
-            $transform = Join-Path $work "$culture.mst"
-            & wix msi transform -t language -serr f $base $localized -out $transform
-            if ($LASTEXITCODE) { throw "WiX 無法建立 $culture 語言轉換。" }
-        }
-    }
-
-    Add-Type -Path (Join-Path $package 'EmbedLanguageTransforms.cs')
-    [EmbedLanguageTransforms]::Add($base, @('1028', '1041'),
-        @((Join-Path $work 'zh-tw.mst'), (Join-Path $work 'ja-jp.mst')))
+    $license = Join-Path $work 'en-us.rtf'
+    $notice = Get-Content -Raw -LiteralPath (Join-Path $package 'license-notice.en-us.txt')
+    $licenseText = @($studioLicense.TrimEnd([char]13, [char]10), $notice.TrimEnd(), $wixNotice) -join ($newline * 2)
+    [IO.File]::WriteAllText($license, (ConvertTo-LicenseRtf $licenseText), [Text.Encoding]::ASCII)
+    & wix @common -culture en-us -loc (Join-Path $package 'FLACStudio.en-us.wxl') -d "StudioLicenseRtf=$license" -out $base
+    if ($LASTEXITCODE) { throw 'WiX 無法建置英文安裝介面。' }
     & wix msi validate $base
-    if ($LASTEXITCODE) { throw '內嵌語言轉換後的 MSI 未通過 Windows Installer ICE 檢查。' }
+    if ($LASTEXITCODE) { throw 'MSI 未通過 Windows Installer ICE 檢查。' }
     Copy-Item -LiteralPath $base -Destination $OutputFile
     $wixSourceCopy = Join-Path (Split-Path -Parent $OutputFile) 'wix-7.0.0-source.zip'
     Copy-Item -LiteralPath $WixSourceArchive -Destination $wixSourceCopy

@@ -20,6 +20,7 @@ struct BatchJob {
     QString input;
     QString output;
     Text planningError;
+    std::optional<Format> outputFormat;
 };
 
 std::vector<BatchJob> planBatch(const std::vector<Source>& sources, const QString& folder,

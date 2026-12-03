@@ -14,7 +14,12 @@
 
 namespace studio {
 
-enum class Format { wav, flac, aiff, aifc };
+enum class Format { wav, flac, aiff, aifc, rf64, bw64, wavAuto };
+constexpr bool isWaveFormat(Format format)
+{
+    return format == Format::wav || format == Format::rf64 ||
+           format == Format::bw64 || format == Format::wavAuto;
+}
 enum class Phase { converting, verifying, committing };
 
 struct Error {
@@ -90,6 +95,7 @@ AudioInfo inspect(const QString& input, const Control& control = {});
 PcmReport verify(const QString& input, const Control& control = {});
 PcmReport compare(const QString& input, const QString& output, const Control& control = {});
 Conversion convert(const QString& input, const QString& output,
-                   const EncoderOptions& options = {}, const Control& control = {});
+                   const EncoderOptions& options = {}, const Control& control = {},
+                   std::optional<Format> outputFormat = {});
 
 } // namespace studio

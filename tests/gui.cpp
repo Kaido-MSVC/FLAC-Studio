@@ -1,8 +1,10 @@
 #include "studio_window.hpp"
 #include "studio_build.hpp"
+#include "flac_edit.hpp"
 
 #include <QAction>
 #include <QApplication>
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDataStream>
 #include <QDialog>
@@ -12,6 +14,7 @@
 #include <QFile>
 #include <QFileDialog>
 #include <QFileInfo>
+#include <QHeaderView>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QMenu>
@@ -19,11 +22,14 @@
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMenuBar>
+#include <QMessageBox>
 #include <QMimeData>
 #include <QPlainTextEdit>
 #include <QProgressBar>
 #include <QPushButton>
 #include <QScreen>
+#include <QScrollBar>
+#include <QSlider>
 #include <QSpinBox>
 #include <QStandardPaths>
 #include <QStatusBar>
@@ -199,7 +205,7 @@ void checkDialogs(StudioWindow& window, Language lang)
     button(window, "Add files…")->click();
 }
 
-void createWave(const QString& path, quint32 frames = 48000)
+void createWave(const QString& path, quint32 frames = 48000, quint32 rate = 48000)
 {
     QFile wave(path);
     require(wave.open(QIODevice::WriteOnly), u"Create PCM fixture"_s);
@@ -208,7 +214,7 @@ void createWave(const QString& path, quint32 frames = 48000)
     stream.writeRawData("RIFF", 4);
     stream << quint32(36 + frames * 2);
     stream.writeRawData("WAVEfmt ", 8);
-    stream << quint32(16) << quint16(1) << quint16(1) << quint32(48000) << quint32(96000)
+    stream << quint32(16) << quint16(1) << quint16(1) << rate << rate * 2
            << quint16(2) << quint16(16);
     stream.writeRawData("data", 4);
     stream << quint32(frames * 2);
@@ -257,7 +263,7 @@ void checkAudioPickers(StudioWindow& window, QSettings& prefs, const QString& fo
     clear->click();
 
     open(button(window, "Add files…"), QFileDialog::ExistingFiles, sourceFolder, [&](QFileDialog& dialog) {
-        require(dialog.selectedNameFilter() == translated("Audio files (*.wav *.flac *.aif *.aiff *.aifc)"),
+        require(dialog.selectedNameFilter() == translated("Audio files (*.wav *.rf64 *.bw64 *.flac *.aif *.aiff *.aifc)"),
             u"Batch audio filter missing"_s);
         dialog.setDirectory(filesFolder);
         auto* filenames = dialog.findChild<QLineEdit*>(u"fileNameEdit"_s);
@@ -292,8 +298,183 @@ void checkAudioPickers(StudioWindow& window, QSettings& prefs, const QString& fo
     open(browse, QFileDialog::ExistingFile, sourceFolder);
     require(input->text() == QDir::toNativeSeparators(singleAudio), u"Cancel changed the audio input"_s);
     input->clear();
-    open(browse, QFileDialog::ExistingFile, filesFolder);
+    open(browse, QFileDialog::ExistingFile, first, [&](QFileDialog& dialog) {
+        dialog.setDirectory(sourceFolder);
+        dialog.selectFile(singleAudio);
+    });
+    input->clear();
+    open(browse, QFileDialog::ExistingFile, sourceFolder);
+    auto* compare = named<QLineEdit>(window, translated("Choose audio to compare"), &QWidget::accessibleName);
+    open(compare->parentWidget()->findChild<QPushButton*>(), QFileDialog::ExistingFile, first);
     tabs->setCurrentIndex(currentTab);
+}
+
+bool dropFiles(QWidget& target, const QStringList& paths)
+{
+    QMimeData files;
+    QList<QUrl> urls;
+    for (const auto& path : paths) {
+        urls.append(QUrl::fromLocalFile(path));
+    }
+    files.setUrls(urls);
+    const auto position = QPointF(target.rect().center());
+    QDragEnterEvent enter(position, Qt::CopyAction | Qt::MoveAction, &files, Qt::LeftButton, Qt::ShiftModifier);
+    QCoreApplication::sendEvent(&target, &enter);
+    if (!enter.isAccepted()) {
+        return false;
+    }
+    QDragMoveEvent move(position, Qt::CopyAction | Qt::MoveAction, &files, Qt::LeftButton, Qt::ShiftModifier);
+    QCoreApplication::sendEvent(&target, &move);
+    require(move.isAccepted() && move.dropAction() == Qt::CopyAction, u"File drag move must remain a copy"_s);
+    QDropEvent drop(position, Qt::CopyAction | Qt::MoveAction, &files, Qt::LeftButton, Qt::ShiftModifier);
+    QCoreApplication::sendEvent(&target, &drop);
+    return drop.isAccepted() && drop.dropAction() == Qt::CopyAction;
+}
+
+void checkPlaybackGui(StudioWindow& window, const QString& folder, const QStringList& large = {})
+{
+    auto* tabs = window.findChild<QTabWidget*>();
+    tabs->setCurrentIndex(7);
+    auto& page = *tabs->currentWidget();
+    auto* devices = named<QComboBox>(page, translated("Audio output device"), &QWidget::accessibleName);
+    auto* position = named<QSlider>(page, translated("Playback position"), &QWidget::accessibleName);
+    auto* gain = named<QSlider>(page, translated("Volume"), &QWidget::accessibleName);
+    auto* status = named<QLabel>(page, translated("Playback status"), &QWidget::accessibleName);
+    auto* mute = page.findChild<QCheckBox*>();
+    require(mute, u"Find player mute control"_s);
+    mute->setChecked(true);
+    gain->setValue(25);
+    auto* play = button(page, "Play");
+    auto* pause = button(page, "Pause");
+    auto* stop = button(page, "Stop playback");
+    until([devices] { return devices->count() > 0; }, u"Enumerate audio devices"_s);
+
+    const auto load = [&](const QString& audio) {
+        require(dropFiles(window, {audio}) && tabs->currentWidget() == &page, u"Drop one supported audio file onto playback"_s);
+        until([=] { return play->isEnabled() && position->isEnabled(); }, u"Load seekable audio for playback"_s);
+    };
+    if (!large.isEmpty()) {
+        for (const auto& path : large) {
+            load(path);
+            for (const int tick : {300000, 840000, 520000, 990000}) {
+                position->setValue(tick);
+                play->click();
+                until([=] { return pause->isEnabled() && position->value() >= tick - 2; },
+                    u"Large file must play from the requested position"_s);
+                pause->click();
+                until([=] { return !pause->isEnabled() && stop->isEnabled(); }, u"Pause large audio"_s);
+                stop->click();
+                until([=] { return position->value() == 0; }, u"Stop large audio"_s);
+            }
+            std::cout << QFileInfo(path).fileName().toStdString() << " four playback seeks passed\n";
+        }
+        return;
+    }
+    const auto wav = QDir(folder).filePath(u"playback-test.wav"_s);
+    createWave(wav, 192000);
+    const auto untagged = QDir(folder).filePath(u"playback-test.flac"_s);
+    static_cast<void>(studio::convert(wav, untagged));
+    const auto picture = QDir(folder).filePath(u"playback-cover.png"_s);
+    QImage artwork(20, 20, QImage::Format_RGB32);
+    artwork.fill(Qt::darkCyan);
+    require(artwork.save(picture), u"Create playback cover fixture"_s);
+    studio::FlacEdit changes;
+    changes.tags.append({studio::TagAction::set, u"TITLE"_s, {u"播放標籤測試"_s}});
+    changes.covers.append({std::nullopt, studio::importFlacCover(picture, 3, {})});
+    const auto flac = QDir(folder).filePath(u"playback-tagged.flac"_s);
+    static_cast<void>(studio::writeFlacEdit(untagged, flac, changes));
+    require(!dropFiles(window, {wav, flac}), u"Reject ambiguous multiple playback files"_s);
+    load(flac);
+    const auto labels = page.findChildren<QLabel*>();
+    require(std::ranges::any_of(labels, [](QLabel* label) { return label->text() == u"播放標籤測試"; }) &&
+            std::ranges::any_of(labels, [](QLabel* label) { return !label->pixmap().isNull(); }),
+        u"Display FLAC tag and embedded cover on the playback page"_s);
+    QTimer::singleShot(0, &window, [&] {
+        auto* picker = qobject_cast<QFileDialog*>(QApplication::activeModalWidget());
+        require(picker && picker->directory().absolutePath() == QDir(folder).absolutePath(),
+            u"Playback picker remembers successful drop directory"_s);
+        picker->reject();
+    });
+    button(page, "Open audio…")->click();
+    const auto playbackText = [](const char* text) { return QCoreApplication::translate("PlaybackOutput", text); };
+    play->click();
+    if (devices->count() == 1) {
+        until([&] { return status->text() == playbackText("No audio output device is available."); },
+            u"Headless device absence must report a recoverable error"_s);
+        std::cout << "No output endpoint. Live playback transport checks skipped.\n";
+        return;
+    }
+    until([=] { return pause->isEnabled() && position->value() > 1000; }, u"Start live WASAPI playback"_s);
+    pause->click();
+    until([=] { return !pause->isEnabled() && play->isEnabled(); }, u"Pause live WASAPI playback"_s);
+    const int pausedPosition = position->value();
+    QElapsedTimer hold;
+    hold.start();
+    while (hold.elapsed() < 120) {
+        QCoreApplication::processEvents();
+        QThread::msleep(5);
+    }
+    require(position->value() == pausedPosition, u"Paused audio must not advance the slider"_s);
+    for (const int tick : {750000, 250000, 880000}) {
+        position->setValue(tick);
+        until([=] { return std::abs(position->value() - tick) < 10; }, u"Seek while paused"_s);
+    }
+    button(page, "Resume playback")->click();
+    until([=] { return pause->isEnabled() && position->value() > 883000; }, u"Resume at the selected frame"_s);
+    devices->setCurrentIndex(devices->count() > 2 ? 2 : 1);
+    until([&] { return status->text() == playbackText("Playback finished."); },
+        u"Switch to a listed output endpoint and finish playback"_s);
+    require(position->value() == position->maximum(), u"Playback must finish at the full duration"_s);
+    stop->click();
+    until([=] { return position->value() == 0; }, u"Stop after EOF resets playback"_s);
+    devices->setCurrentIndex(0);
+    const auto bw64 = QDir(folder).filePath(u"playback-test.bw64"_s);
+    static_cast<void>(studio::convert(flac, bw64));
+    for (const auto& path : {wav, bw64}) {
+        load(path);
+        play->click();
+        until([=] { return pause->isEnabled() && position->value() > 1000; },
+            u"Start live WASAPI playback of RIFF or BW64 PCM"_s);
+        stop->click();
+        until([=] { return play->isEnabled() && position->value() == 0; }, u"Stop live PCM playback"_s);
+    }
+    const auto unsupported = QDir(folder).filePath(u"output-format-unsupported.wav"_s);
+    createWave(unsupported, 64, 1048575);
+    load(unsupported);
+    play->click();
+    until([&] { return status->text() == playbackText("The selected audio device does not support this PCM format."); },
+        u"Unsupported device PCM format must report an error"_s);
+    std::cout << "Live WASAPI transport, device selection and format rejection passed.\n";
+}
+
+void checkPageDrops(StudioWindow& window, const QString& wave, const QString& flac)
+{
+    auto* tabs = window.findChild<QTabWidget*>();
+    const auto original = tabs->currentIndex();
+    auto* queue = named<QTableWidget>(window, translated("Conversion queue"), &QWidget::accessibleName);
+    const auto rows = queue->rowCount();
+    auto* input = named<QLineEdit>(window, translated("Choose audio to verify"), &QWidget::accessibleName);
+    auto* comparison = named<QLineEdit>(window, translated("Choose audio to compare"), &QWidget::accessibleName);
+    tabs->setCurrentIndex(2);
+    require(dropFiles(*comparison, {wave}) && comparison->text() == QDir::toNativeSeparators(wave),
+        u"Drop directly on the comparison field"_s);
+    require(dropFiles(window, {wave, flac}) && input->text() == QDir::toNativeSeparators(wave) &&
+            comparison->text() == QDir::toNativeSeparators(flac), u"Drop two audio inputs for verification"_s);
+    require(!dropFiles(window, {wave, flac, wave}) && input->text() == QDir::toNativeSeparators(wave),
+        u"Reject ambiguous verification drops without changing inputs"_s);
+    tabs->setCurrentIndex(3);
+    auto* benchmark = named<QLineEdit>(window, translated("Benchmark source"), &QWidget::accessibleName);
+    require(dropFiles(*benchmark, {flac}) && benchmark->text() == QDir::toNativeSeparators(flac),
+        u"Drop one audio input for benchmarking"_s);
+    const auto profile = QFileInfo(wave).absolutePath() + u"/benchmark-test.json"_s;
+    studio::saveProfile(profile, studio::parseOptions({}));
+    auto* mode = named<QComboBox>(window, translated("Comparison mode"), &QWidget::accessibleName);
+    require(dropFiles(window, {profile}) && mode->currentIndex() == 1 &&
+            !dropFiles(window, {flac, profile}), u"Route benchmark profiles and reject mixed drops"_s);
+    tabs->setCurrentIndex(5);
+    require(!dropFiles(window, {wave}) && tabs->currentIndex() == 5 && queue->rowCount() == rows,
+        u"Unsupported page must not redirect files to conversion"_s);
+    tabs->setCurrentIndex(original);
 }
 
 void checkActiveWork(StudioWindow& window, const QString& folder, const QString& screenshots = {})
@@ -397,6 +578,190 @@ void checkActiveWork(StudioWindow& window, const QString& folder, const QString&
     require(queue->rowCount() == 1 && queue->item(0, 1)->text() == translated("Verified") &&
             compression->value() == 8 && verification->text() == QDir::toNativeSeparators(output),
         u"Live translation reset the queue, encoder options or user text"_s);
+    if (screenshots.isEmpty() && qEnvironmentVariable("QT_SCALE_FACTOR") == u"1") {
+        auto* formats = named<QComboBox>(window, translated("Output format"), &QWidget::accessibleName);
+        for (const auto type : {studio::Format::wav, studio::Format::wavAuto, studio::Format::rf64, studio::Format::bw64}) {
+            const auto index = formats->findData(int(type));
+            require(index >= 0 && formats->itemText(index) == studio::formatName(type), u"Missing WAV output mode"_s);
+        }
+        formats->setCurrentIndex(formats->findData(int(studio::Format::bw64)));
+        button(window, "Clear queue")->click();
+        QMimeData flacFile;
+        flacFile.setUrls({QUrl::fromLocalFile(output)});
+        QDragEnterEvent flacEnter(QPointF(100, 100), Qt::CopyAction, &flacFile, Qt::LeftButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(&window, &flacEnter);
+        QDropEvent flacDrop(QPointF(100, 100), Qt::CopyAction, &flacFile, Qt::LeftButton, Qt::NoModifier);
+        QCoreApplication::sendEvent(&window, &flacDrop);
+        until([start] { return start->isEnabled(); }, u"Load FLAC source for BW64"_s);
+        start->click();
+        until([stop] { return stop->isHidden(); }, u"Complete BW64 conversion"_s);
+        const auto bw64 = input.chopped(4) + u".bw64"_s;
+        require(QFile::exists(bw64) && queue->item(0, 1)->text() == translated("Verified") &&
+                studio::compare(input, bw64).info.format == studio::Format::bw64,
+            u"GUI did not save verified BW64 PCM"_s);
+        formats->setCurrentIndex(formats->findData(int(studio::Format::flac)));
+        checkPageDrops(window, input, output);
+
+        auto* tabs = window.findChild<QTabWidget*>();
+        for (int index = 0; index < tabs->count(); ++index) {
+            if (tabs->tabText(index) == translated("FLAC tags")) {
+                tabs->setCurrentIndex(index);
+                break;
+            }
+        }
+        require(tabs->tabText(tabs->currentIndex()) == translated("FLAC tags"), u"Missing FLAC editor tab"_s);
+        const auto chooseFile = [&](const char* action, const QString& path, const QString& expectedDirectory = QString{}) {
+            QTimer::singleShot(0, [&] {
+                auto* dialog = qobject_cast<QFileDialog*>(QApplication::activeModalWidget());
+                require(dialog, u"Find FLAC editor file dialog"_s);
+                require(expectedDirectory.isEmpty() || dialog->directory().absolutePath() == QDir(expectedDirectory).absolutePath(),
+                    u"Wrong FLAC editor dialog directory: "_s + dialog->directory().absolutePath());
+                if (path.isEmpty()) {
+                    dialog->reject();
+                    return;
+                }
+                dialog->setDirectory(QFileInfo(path).absolutePath());
+                dialog->selectFile(QFileInfo(path).fileName());
+                static_cast<QDialog*>(dialog)->accept();
+            });
+            button(window, action)->click();
+            until([stop] { return stop->isHidden(); }, u"Finish FLAC editor work"_s);
+        };
+        const QDir root(folder);
+        require(root.mkpath(u"flac-input"_s) && root.mkpath(u"cover-input"_s) &&
+                root.mkpath(u"flac-output"_s) && root.mkpath(u"batch-output"_s), u"Separate dialog directories"_s);
+        const auto fixture = root.filePath(u"flac-input/標籤.flac"_s);
+        studio::FlacEdit initial;
+        for (int index = 0; index < 40; ++index) {
+            initial.tags.append({studio::TagAction::append, u"FIELD_%1"_s.arg(index), {u"value"_s}});
+            if (index == 20) {
+                initial.tags.append({studio::TagAction::append, u"ARTIST"_s, {u"保留"_s}});
+                initial.tags.append({studio::TagAction::append, u"TRACKNUMBER"_s, {u"01"_s}});
+                initial.tags.append({studio::TagAction::append, u"artist"_s, {u"Old value"_s}});
+                initial.tags.append({studio::TagAction::append, u"REPLAYGAIN_REFERENCE_LOUDNESS"_s, {u"89.0 dB"_s}});
+                initial.tags.append({studio::TagAction::append, u"COMMENT"_s, {u"Remove me"_s}});
+            }
+        }
+        static_cast<void>(studio::writeFlacEdit(output, fixture, initial));
+        chooseFile("Open FLAC files…", fixture);
+        const auto invalid = root.filePath(u"not-really.flac"_s);
+        require(QFile::copy(input, invalid), u"Create a file with an invalid FLAC signature"_s);
+        chooseFile("Open FLAC files…", invalid, QFileInfo(fixture).absolutePath());
+        chooseFile("Open FLAC files…", {}, QFileInfo(fixture).absolutePath());
+        auto* tags = named<QTableWidget>(window, translated("FLAC tags"), &QWidget::accessibleName);
+        require(tags->rowCount() == 45 && tags->columnWidth(0) >=
+                tags->fontMetrics().horizontalAdvance(u"REPLAYGAIN_REFERENCE_LOUDNESS"_s) + 16 &&
+                tags->horizontalHeader()->sectionResizeMode(0) == QHeaderView::Interactive &&
+                tags->horizontalHeader()->stretchLastSection(), u"Tag name width and stretch configuration"_s);
+        tags->setColumnWidth(0, tags->columnWidth(0) + 12);
+        const auto nameWidth = tags->columnWidth(0);
+        auto* tagValue = named<QPlainTextEdit>(window, translated("Tag value"), &QWidget::accessibleName);
+        auto* tagKey = named<QComboBox>(window, translated("Tag name"), &QWidget::accessibleName);
+        const auto findRow = [&](QStringView name) {
+            for (int row = 0; row < tags->rowCount(); ++row) {
+                if (tags->item(row, 0)->text() == name) {
+                    return row;
+                }
+            }
+            require(false, u"Missing tag "_s + name.toString());
+            return -1;
+        };
+        const auto artist = findRow(u"ARTIST");
+        const auto selected = findRow(u"artist");
+        tags->selectRow(selected);
+        tags->scrollToItem(tags->item(selected, 0), QAbstractItemView::PositionAtCenter);
+        const auto scroll = tags->verticalScrollBar()->value();
+        require(scroll > 0, u"Tag edit test needs a scrolled table"_s);
+        auto* selectedCell = tags->item(selected, 1);
+        const auto revision = u"新值 <tag> & "_s + QString(380, u'x');
+        tagValue->setPlainText(revision);
+        button(window, "Replace selected value")->click();
+        require(tags->currentRow() == selected && tags->item(selected, 1) == selectedCell &&
+                selectedCell->text() == revision && selectedCell->toolTip().contains(revision.toHtmlEscaped()) &&
+                tags->item(artist, 1)->text() == u"保留" && tags->verticalScrollBar()->value() == scroll &&
+                tags->columnWidth(0) == nameWidth, u"Replacing one value keeps row, selection, scroll, width and other values"_s);
+
+        const auto track = findRow(u"TRACKNUMBER");
+        tags->selectRow(track);
+        tagValue->clear();
+        button(window, "Set tag")->click();
+        require(tags->currentRow() == track && tags->item(track, 0)->text() == u"TRACKNUMBER" &&
+                tags->item(track, 1)->text().isEmpty(), u"Setting an empty value retains the tag in place"_s);
+        tags->selectRow(findRow(u"COMMENT"));
+        button(window, "Remove tag")->click();
+        require(tags->rowCount() == 44 && tags->findItems(u"COMMENT"_s, Qt::MatchExactly).isEmpty(),
+            u"Removing a tag deletes the row"_s);
+        const auto title = u"臺灣 · 日本語 · Café"_s;
+        tagKey->setEditText(u"TITLE"_s);
+        tagValue->setPlainText(title);
+        button(window, "Set tag")->click();
+        require(tags->item(tags->rowCount() - 1, 0)->text() == u"TITLE", u"Only a new tag is appended"_s);
+
+        auto* editor = tabs->currentWidget()->findChild<QTabWidget*>();
+        editor->setCurrentIndex(1);
+        QCoreApplication::processEvents();
+        const auto cover = root.filePath(u"cover-input/編輯封面.png"_s);
+        const auto jpeg = root.filePath(u"cover-input/第二張.jpeg"_s);
+        QImage image(8, 6, QImage::Format_RGB32);
+        image.fill(Qt::blue);
+        require(image.save(cover) && image.save(jpeg), u"Create editor cover fixtures"_s);
+        auto* covers = named<QTableWidget>(window, translated("Covers"), &QWidget::accessibleName);
+        require(!dropFiles(window, {cover, jpeg}) && covers->rowCount() == 0 &&
+                dropFiles(window, {cover}) && dropFiles(window, {jpeg}) && covers->rowCount() == 2,
+            u"Add one PNG or JPEG per drop and reject extra files explicitly"_s);
+        chooseFile("Add cover…", {}, QFileInfo(cover).absolutePath());
+
+        QTimer::singleShot(0, [&] {
+            auto* dialog = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+            require(dialog && dialog->defaultButton() == dialog->button(QMessageBox::Cancel),
+                u"Dirty FLAC drop must prompt with Cancel as the default"_s);
+            dialog->button(QMessageBox::Cancel)->click();
+        });
+        require(!dropFiles(window, {fixture, output}) && tags->rowCount() == 45 && covers->rowCount() == 2,
+            u"Declining to switch keeps unsaved tags and covers"_s);
+        editor->setCurrentIndex(0);
+        const auto copy = root.filePath(u"flac-output/已編輯.flac"_s);
+        chooseFile("Save edited copy…", copy);
+        require(QFile::exists(copy), u"Save edited FLAC copy"_s);
+        const auto metadata = studio::readFlacMetadata(copy);
+        require(metadata.comments.size() == 45 && metadata.comments[artist] == u"ARTIST=保留" && metadata.comments[track] == u"TRACKNUMBER=" &&
+                metadata.comments[selected] == u"artist="_s + revision && metadata.comments.last() == u"TITLE="_s + title &&
+                !metadata.comments.contains(u"COMMENT=Remove me"_s) && metadata.covers.size() == 2 &&
+                metadata.covers.first().width == 8 && metadata.covers.first().height == 6 &&
+                metadata.covers.last().mime == "image/jpeg" && !studio::previewFlacCover(metadata.covers.first()).isNull(),
+            u"Verify GUI tag and cover round trip"_s);
+        require(studio::compare(fixture, copy).info.format == studio::Format::flac &&
+                studio::readFlacMetadata(fixture).comments[selected] == u"artist=Old value",
+            u"GUI FLAC edit preserved PCM and the original tag"_s);
+        require(dropFiles(window, {fixture}) && tabs->currentWidget()->isAncestorOf(tags),
+            u"Drop one FLAC on the tag page"_s);
+        until([stop] { return stop->isHidden(); }, u"Load dropped FLAC tags"_s);
+        require(tags->item(selected, 1)->text() == u"Old value", u"Dropped FLAC tags were loaded"_s);
+        tags->selectRow(selected);
+        tagValue->setPlainText(u"Discard on switch"_s);
+        button(window, "Replace selected value")->click();
+        chooseFile("Save edited copy…", {}, QFileInfo(copy).absolutePath());
+        QTimer::singleShot(0, [&] {
+            auto* dialog = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+            require(dialog, u"Prompt before switching from one dirty FLAC to batch mode"_s);
+            dialog->button(QMessageBox::Yes)->click();
+        });
+        require(dropFiles(window, {fixture, output}), u"Drop multiple FLAC files to enter batch tag mode"_s);
+        until([stop] { return stop->isHidden(); }, u"Load batch tag sources"_s);
+        require(tags->rowCount() == 0 && !editor->isTabEnabled(1), u"Multiple FLACs entered batch mode"_s);
+        tagKey->setEditText(u"GENRE"_s);
+        tagValue->setPlainText(u"Batch test"_s);
+        button(window, "Set tag")->click();
+        const auto batchDirectory = root.filePath(u"batch-output"_s);
+        chooseFile("Save edited copy…", batchDirectory);
+        for (const auto& file : {fixture, output}) {
+            const auto saved = QDir(batchDirectory).filePath(QFileInfo(file).fileName());
+            require(studio::readFlacMetadata(saved).comments.contains(u"GENRE=Batch test"_s) &&
+                    studio::compare(file, saved).info.format == studio::Format::flac,
+                u"Both dropped FLACs must receive the batch tag and retain PCM"_s);
+        }
+        tabs->setCurrentIndex(0);
+    }
 }
 void checkCancelAndEmptyState(StudioWindow& window, const QString& folder)
 {
@@ -480,6 +845,16 @@ int main(int argc, char** argv)
     QTemporaryDir temp;
     require(temp.isValid(), u"Temporary test directory"_s);
     const auto configPath = temp.filePath(u"settings.ini"_s);
+    if (argc == 4 && QByteArrayView(argv[1]) == "--playback-large") {
+        QSettings prefs(configPath, QSettings::IniFormat);
+        studio::Translators translations;
+        require(translations.select(Language::english), u"Load large playback test language"_s);
+        prefs.setValue(u"language"_s, u"en-US"_s);
+        StudioWindow window(translations, prefs);
+        window.show();
+        checkPlaybackGui(window, temp.path(), app.arguments().sliced(2));
+        return EXIT_SUCCESS;
+    }
     if (nativePickerPreview) {
         QSettings prefs(configPath, QSettings::IniFormat);
         prefs.setValue(u"source-folder"_s, temp.path());
@@ -503,7 +878,7 @@ int main(int argc, char** argv)
         auto* theme = named<QComboBox>(window, translated("Color theme"), &QWidget::accessibleName);
         auto* tabs = window.findChild<QTabWidget*>();
         auto* bar = tabs->tabBar();
-        require(tabs->count() == 6, u"All pages"_s);
+        require(tabs->count() == 8, u"All pages"_s);
 
         for (const auto [lang, tabTitle] : {std::pair{Language::chinese, u"偏好設定"},
                                           {Language::japanese, u"環境設定"},
@@ -535,6 +910,7 @@ int main(int argc, char** argv)
             if (screenshots.isEmpty()) {
                 checkActiveWork(window, temp.path());
                 checkCancelAndEmptyState(window, temp.path());
+                checkPlaybackGui(window, temp.path());
             } else {
                 require(QDir().mkpath(screenshots), u"Create screenshot directory"_s);
                 window.resize(1090, 720);
@@ -577,9 +953,29 @@ int main(int argc, char** argv)
             const auto* queue = named<QTableWidget>(restarted, translated("Conversion queue"), &QWidget::accessibleName);
             require(!queue->isColumnHidden(5) && queue->columnWidth(5) == 130,
                 u"Queue column settings did not survive restart"_s);
+            if (qEnvironmentVariableIsEmpty("STUDIO_GUI_SCREENSHOTS")) {
+                require(prefs.value(u"flac-save-folder"_s).toString() == temp.filePath(u"flac-output"_s) &&
+                        prefs.value(u"cover-import-folder"_s).toString() == temp.filePath(u"cover-input"_s) &&
+                        prefs.value(u"flac-batch-output-folder"_s).toString() == temp.filePath(u"batch-output"_s),
+                    u"Independent FLAC and cover directories must survive restart"_s);
+                restarted.findChild<QTabWidget*>()->setCurrentIndex(6);
+                const auto checkOpenDirectory = [&](const QString& expected) {
+                    QTimer::singleShot(0, &restarted, [&] {
+                        auto* dialog = qobject_cast<QFileDialog*>(QApplication::activeModalWidget());
+                        require(dialog && dialog->directory().absolutePath() == QDir(expected).absolutePath(),
+                            u"FLAC open directory after restart or fallback"_s);
+                        dialog->reject();
+                    });
+                    button(restarted, "Open FLAC files…")->click();
+                };
+                checkOpenDirectory(temp.filePath(u"flac-input"_s));
+                prefs.setValue(u"flac-open-folder"_s, temp.filePath(u"missing-flac-directory"_s));
+                const auto music = QStandardPaths::writableLocation(QStandardPaths::MusicLocation);
+                checkOpenDirectory(!music.isEmpty() && QDir(music).exists() ? music : QDir::homePath());
+            }
         }
     }
-    std::cout << "3 languages, 2 themes, 6 pages and offline dialogs at DPR "
+    std::cout << "3 languages, 2 themes, 8 pages and offline dialogs at DPR "
               << app.primaryScreen()->devicePixelRatio() << '\n';
     return EXIT_SUCCESS;
 }

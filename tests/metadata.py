@@ -454,7 +454,106 @@ def regression(root):
     native_tests(root)
 
 
-if len(sys.argv) > 2:
+def editor_workflows(root):
+    def command(*args, expected=0):
+        run = subprocess.run([EXE, *args, "--json", "--lang", "en-US"], capture_output=True,
+                             encoding="utf-8", timeout=35)
+        assert run.returncode == expected, run
+        return json.loads(run.stdout)
+
+    def flac_parts(path):
+        payload = path.read_bytes()
+        assert payload[:4] == b"fLaC"
+        blocks, index = [], 4
+        while True:
+            kind = payload[index]
+            end = index + 4 + int.from_bytes(payload[index + 1:index + 4], "big")
+            blocks.append((kind & 127, payload[index + 4:end]))
+            index = end
+            if kind & 128:
+                return blocks, payload[index:], index
+
+    def make_file(path, blocks, audio):
+        with path.open("wb") as file:
+            file.write(b"fLaC")
+            for index, (kind, data) in enumerate(blocks):
+                file.write(bytes([kind | (128 if index == len(blocks) - 1 else 0)]))
+                file.write(len(data).to_bytes(3, "big") + data)
+            file.write(audio)
+
+    source = root / "來源 日本語.flac"
+    tagged_file(source, b"NONE")
+    blocks, audio, offset = flac_parts(source)
+    extra = [(2, b"studApplication bytes"), (10, b"Reserved block bytes")]
+    make_file(source, [*blocks, *extra], audio)
+    blocks, audio, offset = flac_parts(source)
+    original = source.read_bytes()
+    untouched = [block for block in blocks if block[0] not in (1, 4)]
+    edited = root / "標籤.flac"
+    standard = {"TITLE": "臺灣 日本語 Café 🎵", "ALBUM": "Album", "ALBUMARTIST": "全輯",
+                "DATE": "2026-12-03", "TRACKNUMBER": "2", "TRACKTOTAL": "12", "DISCNUMBER": "1",
+                "DISCTOTAL": "3", "GENRE": "Ambient", "COMPOSER": "作曲者", "COPYRIGHT": "© 2026"}
+    set_options = [part for key, value in standard.items() for part in ("--set-tag", f"{key}={value}")]
+    result = command("tag-edit", source, edited, *set_options, "--set-tag", "ARTIST=臺灣",
+                     "--set-tag", "artist=日本語", "--append-tag", "ARTIST=English",
+                     "--append-tag", "CUSTOM FIELD=再加一筆", "--remove-tag", "COMMENT")
+    assert result["pcm_equal"] and result["audio_offset_preserved"]
+    assert result["audio_sha256"] == sha256(audio).hexdigest()
+    expected = EXPECTED.copy()
+    expected.update({key: [value] for key, value in standard.items()})
+    expected.update(ARTIST=["臺灣", "日本語", "English"])
+    expected["CUSTOM FIELD"] = CUSTOM["CUSTOM FIELD"] + ["再加一筆"]
+    del expected["COMMENT"]
+    check(edited, expected, EXPECTED_IMAGES)
+    assert "TITLE=" + standard["TITLE"] in command("tags", edited)["tags"]
+    final_blocks, final_audio, final_offset = flac_parts(edited)
+    assert [block for block in final_blocks if block[0] not in (1, 4)] == untouched
+    assert final_audio == audio and final_offset == offset
+    actual, rate = sf.read(edited, dtype="int16", always_2d=True)
+    assert rate == RATE
+    np.testing.assert_array_equal(SAMPLES, actual)
+
+    bare = root / "未加標籤.flac"
+    make_file(bare, [block for block in blocks if block[0] not in (1, 4, 6)], audio)
+    assert command("tags", bare)["tags"] == [] and command("cover-list", bare)["pictures"] == []
+    jpeg, png = root / "cover.jpg", root / "cover.png"
+    jpeg.write_bytes(IMAGES[0][3])
+    png.write_bytes(IMAGES[1][3])
+    jpeg_flac, both, replacement, removed = [root / f"{name}.flac" for name in ("jpeg", "both", "replacement", "removed")]
+    assert not command("cover-add", bare, jpeg_flac, jpeg, "--description", "表紙")["audio_offset_preserved"]
+    command("cover-add", jpeg_flac, both, png, "--picture-type", "4", "--description", "背面")
+    entries = command("cover-list", both)["pictures"]
+    assert [(p["type"], p["mime"], p["width"], p["height"]) for p in entries] == [
+        (3, "image/jpeg", 1200, 1200), (4, "image/png", 1, 1)]
+    command("cover-replace", both, replacement, "1", png, "--description", "改版")
+    command("cover-remove", replacement, removed, "2")
+    final_cover = command("cover-list", removed)["pictures"]
+    assert len(final_cover) == 1 and final_cover[0]["description"] == "改版"
+    export = root / "封面.png"
+    command("cover-export", removed, "1", export)
+    assert export.read_bytes() == png.read_bytes()
+    command("cover-export", removed, "1", export, expected=3)
+    command("cover-remove", removed, root / "missing.flac", "2", expected=3)
+    command("tag-edit", edited, source, "--remove-tag", "ARTIST", expected=3)
+    assert source.read_bytes() == original
+    assert flac_parts(removed)[1] == audio
+    broken = root / "無效.png"
+    broken.write_bytes(b"not a picture")
+    command("cover-add", bare, root / "broken.flac", broken, expected=3)
+    assert not (root / "broken.flac").exists()
+
+    batch = root / "batch"
+    batch_result = command("tag-batch", source, bare, "--output-dir", batch, "--set-tag", "GENRE=Jazz")
+    assert batch_result["failed"] == 0
+    check(batch / source.name, dict(EXPECTED, GENRE=["Jazz"]), EXPECTED_IMAGES)
+    check(batch / bare.name, {"GENRE": ["Jazz"]})
+    assert not list(root.rglob(".flac-studio-*.part"))
+
+
+if len(sys.argv) > 2 and sys.argv[2] == "--editor":
+    with TemporaryDirectory(prefix="studio-flac-editor-") as temporary:
+        editor_workflows(Path(temporary))
+elif len(sys.argv) > 2:
     destination = Path(sys.argv[2]).resolve()
     destination.mkdir()
     regression(destination)

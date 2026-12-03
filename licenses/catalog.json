@@ -24,6 +24,39 @@
     ]
   },
   {
+    "name": "Qt Multimedia / Qt Network (Qt Base)",
+    "version": "6.12.1",
+    "copyright": "Copyright (C) The Qt Company Ltd. and other contributors.",
+    "license": "GNU Lesser General Public License v3.0 (LGPL-3.0-only)",
+    "homepage": "https://doc.qt.io/qt-6.12/qtmultimedia-index.html",
+    "source": "qtmultimedia-everywhere-src-6.12.1.tar.xz; qtbase-everywhere-src-6.12.1.tar.xz",
+    "sourceUrl": "https://download.qt.io/archive/qt/6.12/6.12.1/submodules/qtmultimedia-everywhere-src-6.12.1.tar.xz",
+    "files": ["LGPL-3.0-only.txt", "GPL-3.0-only.txt"]
+  },
+  {
+    "name": "DR Libs (bundled in Qt Multimedia)",
+    "version": "0.14.6",
+    "copyright": "Copyright 2023 David Reid",
+    "license": "Unlicense OR MIT-0",
+    "homepage": "https://github.com/mackron/dr_libs",
+    "source": "qtmultimedia-everywhere-src-6.12.1.tar.xz",
+    "files": ["qt/dr_libs/LICENSE"]
+  },
+  {
+    "name": "Qt JPEG image plugin / LibJPEG-turbo",
+    "version": "3.2.1 (Qt Base 6.12.1)",
+    "copyright": "The Qt Company Ltd., the Independent JPEG Group, D. R. Commander and contributors. See the original copyright notice.",
+    "license": "Qt plugin under LGPL-3.0-only. Bundled libjpeg-turbo under IJG and BSD-3-Clause.",
+    "homepage": "https://libjpeg-turbo.org/",
+    "source": "qtbase-everywhere-src-6.12.1.tar.xz",
+    "sourceUrl": "https://download.qt.io/archive/qt/6.12.1/submodules/qtbase-everywhere-src-6.12.1.tar.xz",
+    "files": [
+      "qt/libjpeg/COPYRIGHT.txt",
+      "qt/libjpeg/LICENSE",
+      "qt/libjpeg/ijg-license.txt"
+    ]
+  },
+  {
     "name": "Qt Entry Point",
     "version": "qt",
     "copyright": "Copyright (C) 2019 The Qt Company Ltd.",

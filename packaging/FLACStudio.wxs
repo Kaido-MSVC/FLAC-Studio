@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Protected DACL for the install folder and every folder Qt loads plugin DLLs from:
+     SYSTEM and Administrators full control, Users read and execute. OWNER RIGHTS removes the
+     implicit WRITE_DAC of a non-admin owner of a pre-existing folder. -->
+<?define StudioFolderSddl = "D:PAI(A;OICI;FA;;;SY)(A;OICI;FA;;;BA)(A;OICI;FRFX;;;BU)(A;OICI;FRFX;;;OW)" ?>
+<!-- Windows Installer keeps the security descriptor of a file it overwrites, so every file that loads code or
+     controls loading (executables, DLLs, qt.conf) and the integrity manifest gets its own protected DACL. -->
+<?define StudioFileSddl = "D:P(A;;FA;;;SY)(A;;FA;;;BA)(A;;FRFX;;;BU)(A;;FRFX;;;OW)" ?>
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
      xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
     <Package Name="FLAC Studio" Manufacturer="Kaido-MSVC" Version="$(var.StudioVersion)"
@@ -11,8 +18,13 @@
             <UpgradeVersion Minimum="$(var.StudioVersion)" Maximum="$(var.StudioVersion)"
                             IncludeMinimum="yes" IncludeMaximum="yes" OnlyDetect="yes"
                             Property="STUDIO_SAME_VERSION" />
+            <!-- Versions before 1.0.0 set no ACL; a folder outside Program Files may hold files a standard user
+                 planted or pre-created plugin folders. Windows Installer cannot verify that, so require a clean install. -->
+            <UpgradeVersion Maximum="1.0.0" IncludeMaximum="no" OnlyDetect="yes" Property="STUDIO_LEGACY_DETECTED" />
         </Upgrade>
         <Launch Condition="Installed OR NOT STUDIO_SAME_VERSION" Message="!(loc.StudioSameVersion)" />
+        <Launch Condition="Installed OR NOT STUDIO_LEGACY_DETECTED OR (STUDIO_PREVIOUS_DIR AND STUDIO_PREVIOUS_DIR ~&lt;&lt; ProgramFiles64Folder)"
+                Message="!(loc.StudioLegacyLocation)" />
         <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
         <ui:WixUI Id="WixUI_InstallDir" InstallDirectory="INSTALLFOLDER" />
         <UIRef Id="StudioInstallerOptions" />
@@ -46,7 +58,11 @@
         <SetProperty Id="STUDIO_DESKTOP_SHORTCUT" Action="StudioDefaultDesktopShortcut" After="StudioRestoreDesktopShortcut"
                      Sequence="both" Value="1" Condition="NOT STUDIO_DESKTOP_SHORTCUT" />
         <StandardDirectory Id="ProgramFiles64Folder">
-            <Directory Id="INSTALLFOLDER" Name="FLAC Studio" />
+            <Directory Id="INSTALLFOLDER" Name="FLAC Studio">
+                <Directory Id="StudioImageFormats" Name="imageformats" />
+                <Directory Id="StudioPlatforms" Name="platforms" />
+                <Directory Id="StudioStyles" Name="styles" />
+            </Directory>
         </StandardDirectory>
         <StandardDirectory Id="ProgramMenuFolder" />
         <!-- DesktopFolder resolves to the shared desktop because this package is per-machine. -->
@@ -76,14 +92,77 @@
                 <File Id="StudioExe" Source="!(bindpath.studio)\FLACStudio.exe" KeyPath="yes">
                     <Shortcut Id="LaunchFLACStudio" Directory="ProgramMenuFolder"
                               Name="FLAC Studio" WorkingDirectory="INSTALLFOLDER" Advertise="yes" Icon="StudioIcon.ico" />
+                    <PermissionEx Sddl="$(var.StudioFileSddl)" />
                 </File>
+            </Component>
+            <Component Id="StudioCli">
+                <File Id="StudioCliExe" Source="!(bindpath.studio)\flac-studio-cli.exe"><PermissionEx Sddl="$(var.StudioFileSddl)" /></File>
+            </Component>
+            <Component Id="StudioQtConf">
+                <File Id="StudioQtConf" Source="!(bindpath.studio)\qt.conf"><PermissionEx Sddl="$(var.StudioFileSddl)" /></File>
+            </Component>
+            <Component Id="StudioManifest">
+                <File Id="StudioManifest" Source="!(bindpath.studio)\BUILD-MANIFEST.json"><PermissionEx Sddl="$(var.StudioFileSddl)" /></File>
+            </Component>
+            <Component Id="StudioQt6Core">
+                <File Id="StudioQt6Core" Source="!(bindpath.studio)\Qt6Core.dll"><PermissionEx Sddl="$(var.StudioFileSddl)" /></File>
+            </Component>
+            <Component Id="StudioQt6Gui">
+                <File Id="StudioQt6Gui" Source="!(bindpath.studio)\Qt6Gui.dll"><PermissionEx Sddl="$(var.StudioFileSddl)" /></File>
+            </Component>
+            <Component Id="StudioQt6Multimedia">
+                <File Id="StudioQt6Multimedia" Source="!(bindpath.studio)\Qt6Multimedia.dll"><PermissionEx Sddl="$(var.StudioFileSddl)" /></File>
+            </Component>
+            <Component Id="StudioQt6Network">
+                <File Id="StudioQt6Network" Source="!(bindpath.studio)\Qt6Network.dll"><PermissionEx Sddl="$(var.StudioFileSddl)" /></File>
+            </Component>
+            <Component Id="StudioQt6Widgets">
+                <File Id="StudioQt6Widgets" Source="!(bindpath.studio)\Qt6Widgets.dll"><PermissionEx Sddl="$(var.StudioFileSddl)" /></File>
+            </Component>
+            <Component Id="StudioQJpeg" Directory="StudioImageFormats">
+                <File Id="StudioQJpeg" Source="!(bindpath.studio)\imageformats\qjpeg.dll"><PermissionEx Sddl="$(var.StudioFileSddl)" /></File>
+            </Component>
+            <Component Id="StudioQWindows" Directory="StudioPlatforms">
+                <File Id="StudioQWindows" Source="!(bindpath.studio)\platforms\qwindows.dll"><PermissionEx Sddl="$(var.StudioFileSddl)" /></File>
+            </Component>
+            <Component Id="StudioQModernWindowsStyle" Directory="StudioStyles">
+                <File Id="StudioQModernWindowsStyle" Source="!(bindpath.studio)\styles\qmodernwindowsstyle.dll"><PermissionEx Sddl="$(var.StudioFileSddl)" /></File>
+            </Component>
+            <!-- Per-machine programs must not inherit a writable ACL from a custom parent such as a drive root.
+                 Windows Installer sets the DACL on each listed folder only and does not re-propagate it to items
+                 that already exist, so every Qt plugin folder gets its own protected DACL before InstallFiles. -->
+            <Component Id="InstallFolderPermissions" Guid="{1307B87C-0CB8-4892-802B-BECE52E82EA5}">
+                <CreateFolder>
+                    <PermissionEx Sddl="$(var.StudioFolderSddl)" />
+                </CreateFolder>
+            </Component>
+            <Component Id="ImageFormatsPermissions" Directory="StudioImageFormats" Guid="{6A0D7C5E-3B9E-4D7B-9C61-2F4B8E1A7D30}">
+                <CreateFolder>
+                    <PermissionEx Sddl="$(var.StudioFolderSddl)" />
+                </CreateFolder>
+            </Component>
+            <Component Id="PlatformsPermissions" Directory="StudioPlatforms" Guid="{C3E1F2A4-8D57-4B0E-A9F6-71D2B5C8E043}">
+                <CreateFolder>
+                    <PermissionEx Sddl="$(var.StudioFolderSddl)" />
+                </CreateFolder>
+            </Component>
+            <Component Id="StylesPermissions" Directory="StudioStyles" Guid="{9F4B2D16-E7A3-4C85-B0D9-5A1E6C3F8B27}">
+                <CreateFolder>
+                    <PermissionEx Sddl="$(var.StudioFolderSddl)" />
+                </CreateFolder>
             </Component>
             <Component Id="DesktopPreference" Guid="{C012C285-9000-4F8E-AF84-7A2293AC7A82}" Bitness="always64">
                 <RegistryValue Root="HKLM" Key="Software\Kaido-MSVC\FLAC Studio" Name="DesktopShortcut"
                                Type="string" Value="[STUDIO_DESKTOP_SHORTCUT]" KeyPath="yes" />
             </Component>
             <Files Include="!(bindpath.studio)\**">
-                <Exclude Files="!(bindpath.studio)\FLACStudio.exe" />
+                <Exclude Files="!(bindpath.studio)\*.exe" />
+                <Exclude Files="!(bindpath.studio)\*.dll" />
+                <Exclude Files="!(bindpath.studio)\qt.conf" />
+                <Exclude Files="!(bindpath.studio)\BUILD-MANIFEST.json" />
+                <Exclude Files="!(bindpath.studio)\imageformats\**" />
+                <Exclude Files="!(bindpath.studio)\platforms\**" />
+                <Exclude Files="!(bindpath.studio)\styles\**" />
             </Files>
         </ComponentGroup>
     </Fragment>

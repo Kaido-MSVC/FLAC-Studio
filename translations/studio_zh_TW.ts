@@ -4,6 +4,38 @@
 <context>
     <name>StudioCli</name>
     <message>
+        <source>Tag values must use KEY=VALUE.</source>
+        <translation>標籤值須使用 KEY=VALUE 格式。</translation>
+    </message>
+    <message>
+        <source>Specify at least one tag change.</source>
+        <translation>請至少指定一項標籤變更。</translation>
+    </message>
+    <message>
+        <source>The picture index is out of range.</source>
+        <translation>圖片編號超出範圍。</translation>
+    </message>
+    <message>
+        <source>Set a FLAC tag. Repeat the key for multiple values.</source>
+        <translation>設定 FLAC 標籤。多值請重複指定同一標籤名稱。</translation>
+    </message>
+    <message>
+        <source>Append a value to a FLAC tag.</source>
+        <translation>新增一個 FLAC 標籤值。</translation>
+    </message>
+    <message>
+        <source>Remove all values of a FLAC tag.</source>
+        <translation>移除指定 FLAC 標籤的所有值。</translation>
+    </message>
+    <message>
+        <source>FLAC picture type (0–20).</source>
+        <translation>FLAC 圖片類型（0–20）。</translation>
+    </message>
+    <message>
+        <source>Description for an imported FLAC picture.</source>
+        <translation>匯入 FLAC 圖片的說明。</translation>
+    </message>
+    <message>
         <source>--%1 requires true or false.</source>
         <translation>--%1 需要 true 或 false。</translation>
     </message>
@@ -48,19 +80,19 @@ File size %5 bytes, channel mask 0x%6
         </translation>
     </message>
     <message>
-        <source>--format requires flac, wav, or aiff.</source>
-        <translation>--format 必須指定 flac、wav 或 aiff。</translation>
+        <source>--format requires flac, wav, auto, rf64, bw64, or aiff.</source>
+        <translation>--format 必須指定 flac、wav、auto、rf64、bw64 或 aiff。</translation>
     </message>
     <message>
         <source>FLAC Studio lossless audio tool
-  convert &lt;source&gt; &lt;output.wav|.flac|.aiff&gt;
+  convert &lt;source&gt; &lt;output.wav|.rf64|.bw64|.flac|.aiff&gt;
   info &lt;audio&gt;
   verify &lt;audio&gt; [comparison audio]
   batch &lt;file or folder&gt;... --output-dir &lt;folder&gt;
   benchmark &lt;audio&gt; [--levels 0,5,8 | --candidate profile.json | --search]
   profile-save &lt;profile.json&gt;</source>
         <translation>FLAC Studio 無損音訊工具
-  convert &lt;來源&gt; &lt;輸出.wav|.flac|.aiff&gt;
+  convert &lt;來源&gt; &lt;輸出.wav|.rf64|.bw64|.flac|.aiff&gt;
   info &lt;音訊&gt;
   verify &lt;音訊&gt; [比對音訊]
   batch &lt;檔案或資料夾&gt;... --output-dir &lt;資料夾&gt;
@@ -72,8 +104,8 @@ File size %5 bytes, channel mask 0x%6
         <translation>遇到同名輸出時加上數字尾碼。</translation>
     </message>
     <message>
-        <source>Batch output format: flac, wav, or aiff.</source>
-        <translation>批次輸出格式為 flac、wav 或 aiff。</translation>
+        <source>Output format: flac, wav, auto (WAV or RF64), rf64, bw64, or aiff.</source>
+        <translation>輸出格式為 flac、wav、auto（WAV 或 RF64）、rf64、bw64 或 aiff。</translation>
     </message>
     <message>
         <source>Batch CPU thread limit. 0 selects automatically.</source>
@@ -246,6 +278,70 @@ File size %5 bytes, channel mask 0x%6
 </context>
 <context>
     <name>StudioCore</name>
+    <message>
+        <source>Playback supports FLAC and integer PCM WAV, RF64 or BW64.</source>
+        <translation>播放支援 FLAC，以及整數 PCM 的 WAV、RF64 或 BW64。</translation>
+    </message>
+    <message>
+        <source>The FLAC metadata edit is invalid or exceeds a size limit.</source>
+        <translation>FLAC 中繼資料編輯無效或超過大小上限。</translation>
+    </message>
+    <message>
+        <source>Choose a valid JPEG or PNG within the cover size limit.</source>
+        <translation>請選擇大小符合限制的有效 JPEG 或 PNG。</translation>
+    </message>
+    <message>
+        <source>Metadata editing requires native FLAC.</source>
+        <translation>請選擇原生 FLAC 檔案以編輯中繼資料。</translation>
+    </message>
+    <message>
+        <source>The selected FLAC picture no longer exists.</source>
+        <translation>選取的 FLAC 圖片已不存在。</translation>
+    </message>
+    <message>
+        <source>The FLAC picture does not contain embedded image bytes.</source>
+        <translation>此 FLAC 圖片項目沒有內嵌影像資料。</translation>
+    </message>
+    <message>
+        <source>Choose a new .flac file for the edited copy.</source>
+        <translation>請為編輯後的副本選擇一個新的 .flac 檔案。</translation>
+    </message>
+    <message>
+        <source>The source FLAC metadata changed. Open it again before saving.</source>
+        <translation>來源 FLAC 的中繼資料已變更，請重新開啟後再儲存。</translation>
+    </message>
+    <message>
+        <source>The edited FLAC audio bytes differ from the source.</source>
+        <translation>編輯後的 FLAC 音訊位元組與來源不同。</translation>
+    </message>
+    <message>
+        <source>The RF64 or BW64 ds64 chunk is missing or invalid.</source>
+        <translation>RF64 或 BW64 的 ds64 區塊遺失或無效。</translation>
+    </message>
+    <message>
+        <source>BWF or ADM metadata will not be copied.</source>
+        <translation>轉換時不會保留 BWF 或 ADM 中繼資料。</translation>
+    </message>
+    <message>
+        <source>The WAV output exceeds the supported file offset range.</source>
+        <translation>WAV 輸出超過支援的檔案偏移量範圍。</translation>
+    </message>
+    <message>
+        <source>WAV (automatic)</source>
+        <translation>WAV（自動）</translation>
+    </message>
+    <message>
+        <source>The output extension does not match the selected format.</source>
+        <translation>輸出副檔名與選取的格式不符。</translation>
+    </message>
+    <message>
+        <source>There is not enough free disk space for the output.</source>
+        <translation>磁碟剩餘空間不足，無法儲存輸出檔案。</translation>
+    </message>
+    <message>
+        <source>The source exceeds the FLAC STREAMINFO sample count limit.</source>
+        <translation>來源超過 FLAC STREAMINFO 的取樣數上限。</translation>
+    </message>
     <message>
         <source>FLAC comments or pictures are malformed or exceed the metadata limits.</source>
         <translation>FLAC 註記或圖片的格式有誤，或超過中繼資料上限。</translation>
@@ -663,16 +759,16 @@ File size %5 bytes, channel mask 0x%6
         <translation>讀取失敗或音訊檔案已截斷。</translation>
     </message>
     <message>
-        <source>Supported audio formats are integer PCM WAV, AIFF, AIFF-C (NONE or sowt), and native FLAC.</source>
-        <translation>支援整數 PCM WAV、AIFF、AIFF-C（NONE 或 sowt）與原生 FLAC。</translation>
+        <source>Supported audio formats are integer PCM WAV, RF64, BW64, AIFF, AIFF-C (NONE or sowt), and native FLAC.</source>
+        <translation>支援整數 PCM WAV、RF64、BW64、AIFF、AIFF-C（NONE 或 sowt）及原生 FLAC。</translation>
     </message>
     <message>
         <source>Sample rate, bit depth, channel count, or channel order differs.</source>
         <translation>取樣率、位元深度、聲道數或聲道順序不同。</translation>
     </message>
     <message>
-        <source>The output extension must be .flac, .wav, .aiff, or .aif.</source>
-        <translation>輸出副檔名必須為 .flac、.wav、.aiff 或 .aif。</translation>
+        <source>The output extension must be .flac, .wav, .rf64, .bw64, .aiff, or .aif.</source>
+        <translation>輸出副檔名必須是 .flac、.wav、.rf64、.bw64、.aiff 或 .aif。</translation>
     </message>
     <message>
         <source>The input and output formats must differ, except for FLAC recompression.</source>
@@ -747,12 +843,8 @@ File size %5 bytes, channel mask 0x%6
         <translation>作業已達時間上限。</translation>
     </message>
     <message>
-        <source>The output exceeds the RIFF WAV size limit.</source>
-        <translation>輸出超過 RIFF WAV 的大小上限。</translation>
-    </message>
-    <message>
-        <source>The output exceeds the RIFF WAV size limit. RF64 is unsupported.</source>
-        <translation>輸出超過 RIFF WAV 的大小上限，暫不支援 RF64。</translation>
+        <source>The output exceeds the RIFF WAV size limit. Choose automatic WAV, RF64, or BW64.</source>
+        <translation>輸出超過 RIFF WAV 的容量上限。請選擇自動 WAV、RF64 或 BW64。</translation>
     </message>
     <message>
         <source>The output name already exists or conflicts with another queued file.</source>
@@ -933,6 +1025,262 @@ File size %5 bytes, channel mask 0x%6
 </context>
 <context>
     <name>StudioWindow</name>
+    <message>
+        <source>Audio playback</source>
+        <translation>音訊播放</translation>
+    </message>
+    <message>
+        <source>Drop one FLAC, WAV, RF64 or BW64 file to play.</source>
+        <translation>拖入一個 FLAC、WAV、RF64 或 BW64 檔案以播放。</translation>
+    </message>
+    <message>
+        <source>Title</source>
+        <translation>曲名</translation>
+    </message>
+    <message>
+        <source>Artist</source>
+        <translation>演出者</translation>
+    </message>
+    <message>
+        <source>Album</source>
+        <translation>專輯</translation>
+    </message>
+    <message>
+        <source>Audio format</source>
+        <translation>音訊格式</translation>
+    </message>
+    <message>
+        <source>Audio output device</source>
+        <translation>音訊輸出裝置</translation>
+    </message>
+    <message>
+        <source>Output mode</source>
+        <translation>輸出模式</translation>
+    </message>
+    <message>
+        <source>Qt Multimedia · WASAPI shared</source>
+        <translation>Qt Multimedia · WASAPI 共享模式</translation>
+    </message>
+    <message>
+        <source>Volume</source>
+        <translation>音量</translation>
+    </message>
+    <message>
+        <source>Unknown duration</source>
+        <translation>長度未知</translation>
+    </message>
+    <message>
+        <source>Resume playback</source>
+        <translation>繼續播放</translation>
+    </message>
+    <message>
+        <source>Play</source>
+        <translation>播放</translation>
+    </message>
+    <message>
+        <source>Opening audio…</source>
+        <translation>正在開啟音訊…</translation>
+    </message>
+    <message>
+        <source>Open or drop an audio file.</source>
+        <translation>開啟或拖入音訊檔案。</translation>
+    </message>
+    <message>
+        <source>%1 · %2 Hz · %3-bit · %4 ch</source>
+        <translation>%1 · %2 Hz · %3 位元 · %4 聲道</translation>
+    </message>
+    <message>
+        <source>No cover</source>
+        <translation>無封面</translation>
+    </message>
+    <message>
+        <source>Open audio for playback</source>
+        <translation>開啟音訊以播放</translation>
+    </message>
+    <message>
+        <source>Playable audio (*.flac *.wav *.rf64 *.bw64)</source>
+        <translation>可播放的音訊 (*.flac *.wav *.rf64 *.bw64)</translation>
+    </message>
+    <message>
+        <source>Open audio…</source>
+        <translation>開啟音訊…</translation>
+    </message>
+    <message>
+        <source>Pause</source>
+        <translation>暫停</translation>
+    </message>
+    <message>
+        <source>Stop playback</source>
+        <translation>停止播放</translation>
+    </message>
+    <message>
+        <source>Mute</source>
+        <translation>靜音</translation>
+    </message>
+    <message>
+        <source>Playback position</source>
+        <translation>播放位置</translation>
+    </message>
+    <message>
+        <source>Playback status</source>
+        <translation>播放狀態</translation>
+    </message>
+    <message>
+        <source>Drop one JPEG or PNG image to add a cover.</source>
+        <translation>拖入一張 JPEG 或 PNG 圖片以新增封面。</translation>
+    </message>
+    <message>
+        <source>Drop FLAC files to edit their tags.</source>
+        <translation>拖入 FLAC 檔案以編輯標籤。</translation>
+    </message>
+    <message>
+        <source>Drop local files from File Explorer.</source>
+        <translation>請從檔案總管拖入本機檔案。</translation>
+    </message>
+    <message>
+        <source>Drop one or two supported audio files to verify or compare.</source>
+        <translation>拖入一個支援的音訊檔案以驗證，或拖入兩個檔案以比較。</translation>
+    </message>
+    <message>
+        <source>Drop one supported audio file or a group of JSON encoder profiles.</source>
+        <translation>請拖入一個支援的音訊檔案，或一組 JSON 編碼器設定檔。</translation>
+    </message>
+    <message>
+        <source>Pending tag change</source>
+        <translation>待儲存的標籤變更</translation>
+    </message>
+    <message>
+        <source>FLAC tags</source>
+        <translation>FLAC 標籤</translation>
+    </message>
+    <message>
+        <source>Tag name</source>
+        <translation>標籤名稱</translation>
+    </message>
+    <message>
+        <source>Tag value</source>
+        <translation>標籤值</translation>
+    </message>
+    <message>
+        <source>Picture type (3 = front cover)</source>
+        <translation>圖片類型（3 為正面封面）</translation>
+    </message>
+    <message>
+        <source>Picture description</source>
+        <translation>圖片說明</translation>
+    </message>
+    <message>
+        <source>Select FLAC files to edit.</source>
+        <translation>選取要編輯的 FLAC 檔案。</translation>
+    </message>
+    <message>
+        <source>Selected files: %1</source>
+        <translation>已選取 %1 個檔案</translation>
+    </message>
+    <message>
+        <source>Select an embedded cover.</source>
+        <translation>選取一張內嵌封面。</translation>
+    </message>
+    <message>
+        <source>Preview unavailable.</source>
+        <translation>無法預覽。</translation>
+    </message>
+    <message>
+        <source>Open FLAC files…</source>
+        <translation>開啟 FLAC 檔案…</translation>
+    </message>
+    <message>
+        <source>Unsaved FLAC changes</source>
+        <translation>尚未儲存 FLAC 變更</translation>
+    </message>
+    <message>
+        <source>Discard the pending changes and open other files?</source>
+        <translation>要捨棄待儲存的變更並開啟其他檔案嗎？</translation>
+    </message>
+    <message>
+        <source>FLAC files (*.flac)</source>
+        <translation>FLAC 檔案 (*.flac)</translation>
+    </message>
+    <message>
+        <source>Save edited copy…</source>
+        <translation>另存編輯後的副本…</translation>
+    </message>
+    <message>
+        <source>Choose output folder</source>
+        <translation>選擇輸出資料夾</translation>
+    </message>
+    <message>
+        <source>Save or reopen the files before adding more edits.</source>
+        <translation>請先儲存或重新開啟檔案，再繼續編輯。</translation>
+    </message>
+    <message>
+        <source>Set tag</source>
+        <translation>設定標籤</translation>
+    </message>
+    <message>
+        <source>Append value</source>
+        <translation>新增值</translation>
+    </message>
+    <message>
+        <source>Remove tag</source>
+        <translation>移除標籤</translation>
+    </message>
+    <message>
+        <source>Replace selected value</source>
+        <translation>替換選取的值</translation>
+    </message>
+    <message>
+        <source>Import cover…</source>
+        <translation>匯入封面…</translation>
+    </message>
+    <message>
+        <source>Cover images (*.jpg *.jpeg *.png)</source>
+        <translation>封面圖片 (*.jpg *.jpeg *.png)</translation>
+    </message>
+    <message>
+        <source>Add cover…</source>
+        <translation>新增封面…</translation>
+    </message>
+    <message>
+        <source>Replace cover…</source>
+        <translation>替換封面…</translation>
+    </message>
+    <message>
+        <source>Remove cover</source>
+        <translation>移除封面</translation>
+    </message>
+    <message>
+        <source>Export cover…</source>
+        <translation>匯出封面…</translation>
+    </message>
+    <message>
+        <source>Cover exported.</source>
+        <translation>已匯出封面。</translation>
+    </message>
+    <message>
+        <source>Tags</source>
+        <translation>標籤</translation>
+    </message>
+    <message>
+        <source>Covers</source>
+        <translation>封面</translation>
+    </message>
+    <message>
+        <source>Type</source>
+        <translation>類型</translation>
+    </message>
+    <message>
+        <source>Dimensions</source>
+        <translation>尺寸</translation>
+    </message>
+    <message>
+        <source>Size</source>
+        <translation>容量</translation>
+    </message>
+    <message>
+        <source>Metadata edit results</source>
+        <translation>中繼資料編輯結果</translation>
+    </message>
     <message>
         <source> · Canceled</source>
         <translation> · 已取消</translation>
@@ -1156,8 +1504,8 @@ Sample-by-sample comparison passed
         <translation>同名時加數字尾碼</translation>
     </message>
     <message>
-        <source>Audio files (*.wav *.flac *.aif *.aiff *.aifc)</source>
-        <translation>音訊檔案 (*.wav *.flac *.aif *.aiff *.aifc)</translation>
+        <source>Audio files (*.wav *.rf64 *.bw64 *.flac *.aif *.aiff *.aifc)</source>
+        <translation>音訊檔案 (*.wav *.rf64 *.bw64 *.flac *.aif *.aiff *.aifc)</translation>
     </message>
     <message>
         <source>All files (*)</source>
@@ -1588,8 +1936,8 @@ Sample-by-sample comparison passed
         <translation>移除選取</translation>
     </message>
     <message>
-        <source>Drag WAV, FLAC, or AIFF files or folders here</source>
-        <translation>拖曳 WAV / FLAC / AIFF 檔案或資料夾到這裡</translation>
+        <source>Drag WAV, RF64, BW64, FLAC, or AIFF files or folders here</source>
+        <translation>將 WAV、RF64、BW64、FLAC 或 AIFF 檔案或資料夾拖曳到這裡</translation>
     </message>
     <message>
         <source>Report a conflict</source>
@@ -1806,6 +2154,45 @@ Sample-by-sample comparison passed
     <message>
         <source>The embedded license catalog could not be read.</source>
         <translation>無法讀取內建授權清冊。</translation>
+    </message>
+</context>
+<context>
+    <name>PlaybackOutput</name>
+    <message>
+        <source>Playback failed: %1</source>
+        <translation>播放失敗：%1</translation>
+    </message>
+    <message>
+        <source>The audio output device disconnected. Select an available device and play again.</source>
+        <translation>音訊輸出裝置已中斷連線。請選擇可用的裝置，再重新播放。</translation>
+    </message>
+    <message>
+        <source>No audio output device is available.</source>
+        <translation>目前沒有可用的音訊輸出裝置。</translation>
+    </message>
+    <message>
+        <source>The selected audio device does not support this PCM format.</source>
+        <translation>選取的音訊裝置不支援此 PCM 格式。</translation>
+    </message>
+    <message>
+        <source>Cannot return to the beginning of the audio file.</source>
+        <translation>無法返回音訊檔案的開頭。</translation>
+    </message>
+    <message>
+        <source>Cannot start the selected audio output device.</source>
+        <translation>無法啟動選取的音訊輸出裝置。</translation>
+    </message>
+    <message>
+        <source>Audio output was interrupted. Check the selected device and play again.</source>
+        <translation>音訊輸出已中斷。請檢查選取的裝置，再重新播放。</translation>
+    </message>
+    <message>
+        <source>Writing PCM audio to the device failed.</source>
+        <translation>無法將 PCM 音訊寫入裝置。</translation>
+    </message>
+    <message>
+        <source>Playback finished.</source>
+        <translation>播放完畢。</translation>
     </message>
 </context>
 </TS>

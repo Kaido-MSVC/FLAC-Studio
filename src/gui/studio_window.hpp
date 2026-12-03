@@ -32,6 +32,7 @@ class QTimer;
 class QVBoxLayout;
 class QStackedLayout;
 class QDragLeaveEvent;
+class QDragMoveEvent;
 namespace fluent {
 class DropFrame;
 }
@@ -46,8 +47,10 @@ protected:
     void changeEvent(QEvent* event) override;
     void closeEvent(QCloseEvent* event) override;
     void dragEnterEvent(QDragEnterEvent* event) override;
+    void dragMoveEvent(QDragMoveEvent* event) override;
     void dropEvent(QDropEvent* event) override;
     void dragLeaveEvent(QDragLeaveEvent* event) override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
 private:
     enum Column { sourceFile, status, outputPath, format, rate, bits, channels,
@@ -76,6 +79,8 @@ private:
     QWidget* batchPage();
     QWidget* encodePage();
     QWidget* verifyPage();
+    QWidget* metadataPage();
+    QWidget* playbackPage();
     QWidget* benchmarkPage();
     void startBenchmark();
     void showBenchmark(studio::Benchmark report);
@@ -85,8 +90,15 @@ private:
     void refreshBenchmark();
     QWidget* historyPage();
     QWidget* preferencesPage();
-    QWidget* fileLine(QLineEdit*& edit, studio::Text title, bool folder = false);
+    QWidget* fileLine(QLineEdit*& edit, studio::Text title, QStringView directoryKey, bool folder = false);
+    QString pickerDirectory(QStringView key, const QString& fallback = {}) const;
+    void rememberFileDirectory(QStringView key, const QString& file);
     QPushButton* action(studio::Text title, std::function<void()> handler, QPushButton* button = nullptr);
+    void runAction(const std::function<void()>& handler);
+    bool acceptsFileDrag(const QDropEvent& event) const;
+    void handleFileDrop(QDropEvent& event, const QPoint& position);
+    bool routeDroppedFiles(const QStringList& paths, const QPoint& position);
+    void selectBenchmarkProfiles(const QStringList& paths);
     void addPaths(const QStringList& paths);
     void appendSources(std::vector<QueueSource> sources, std::size_t duplicates);
     void removeRows();
@@ -140,6 +152,13 @@ private:
     std::optional<studio::PcmReport> verified_;
     bool compared_{};
     QTabWidget* tabs_{};
+    QWidget* batchTab_{};
+    QWidget* verifyTab_{};
+    QWidget* benchmarkTab_{};
+    QWidget* metadataTab_{};
+    QWidget* playbackTab_{};
+    std::function<bool(const QStringList&)> dropMetadataFiles_;
+    std::function<bool(const QString&)> openPlayback_;
     QTableWidget* queue_{};
     QWidget* emptyQueue_{};
     fluent::DropFrame* dropZone_{};

@@ -4,6 +4,7 @@
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFileInfo>
+#include <QStorageInfo>
 #include <algorithm>
 #include <array>
 
@@ -62,7 +63,7 @@ void write(QFile& file, QByteArrayView bytes)
     }
 }
 
-void appendLe(QByteArray& data, std::uint32_t value, unsigned bytes)
+void appendLe(QByteArray& data, std::uint64_t value, unsigned bytes)
 {
     for (unsigned i = 0; i < bytes; ++i) {
         data.append(char((value >> (8 * i)) & 0xff));
@@ -95,7 +96,7 @@ std::unique_ptr<Reader> openReader(QFile& file, const Control& control, bool ret
     seek(file, 0);
     const auto marker = readExact(file, 4);
     seek(file, 0);
-    if (marker == "RIFF") {
+    if (marker == "RIFF" || marker == "RF64" || marker == "BW64") {
         return openWav(file, control);
     }
     if (marker == "fLaC") {
@@ -104,7 +105,7 @@ std::unique_ptr<Reader> openReader(QFile& file, const Control& control, bool ret
     if (marker == "FORM") {
         return openAiff(file, control);
     }
-    throw Error{coreText(QT_TRANSLATE_NOOP("StudioCore", "Supported audio formats are integer PCM WAV, AIFF, AIFF-C (NONE or sowt), and native FLAC."))};
+    throw Error{coreText(QT_TRANSLATE_NOOP("StudioCore", "Supported audio formats are integer PCM WAV, RF64, BW64, AIFF, AIFF-C (NONE or sowt), and native FLAC."))};
 }
 
 } // namespace detail
@@ -198,12 +199,22 @@ PcmReport compareReaders(Reader& source, Reader& output, const Control& control)
 
 } // namespace
 
+PcmReport detail::comparePcmFiles(QFile& source, QFile& output, const Control& control)
+{
+    auto original = openReader(source, control);
+    auto edited = openReader(output, control);
+    return compareReaders(*original, *edited, control);
+}
+
 QString codecVersion() { return QString::fromLatin1(FLAC__VERSION_STRING); }
 
 QString formatName(Format format)
 {
     switch (format) {
     case Format::wav: return u"WAV"_s;
+    case Format::rf64: return u"RF64"_s;
+    case Format::bw64: return u"BW64"_s;
+    case Format::wavAuto: return coreText(QT_TRANSLATE_NOOP("StudioCore", "WAV (automatic)")).display();
     case Format::flac: return u"FLAC"_s;
     case Format::aiff: return u"AIFF"_s;
     case Format::aifc: return u"AIFF-C"_s;
@@ -215,6 +226,9 @@ QString formatExtension(Format format)
 {
     switch (format) {
     case Format::wav: return u".wav"_s;
+    case Format::wavAuto: return u".wav"_s;
+    case Format::rf64: return u".rf64"_s;
+    case Format::bw64: return u".bw64"_s;
     case Format::flac: return u".flac"_s;
     case Format::aiff: return u".aiff"_s;
     case Format::aifc: return u".aifc"_s;
@@ -226,6 +240,12 @@ std::optional<Format> formatFromSuffix(QStringView suffix)
 {
     if (suffix.compare(u"wav", Qt::CaseInsensitive) == 0) {
         return Format::wav;
+    }
+    if (suffix.compare(u"rf64", Qt::CaseInsensitive) == 0) {
+        return Format::rf64;
+    }
+    if (suffix.compare(u"bw64", Qt::CaseInsensitive) == 0) {
+        return Format::bw64;
     }
     if (suffix.compare(u"flac", Qt::CaseInsensitive) == 0) {
         return Format::flac;
@@ -284,7 +304,7 @@ PcmReport compare(const QString& input, const QString& output, const Control& co
 }
 
 Conversion convert(const QString& input, const QString& output, const EncoderOptions& options,
-                   const Control& control)
+                   const Control& control, std::optional<Format> outputFormat)
 {
     control.check();
     const QFileInfo target(output);
@@ -293,9 +313,13 @@ Conversion convert(const QString& input, const QString& output, const EncoderOpt
         absolute.contains(QChar::Null) || absolute.startsWith(u"//?/") || absolute.startsWith(u"//./")) {
         throw Error{coreText(QT_TRANSLATE_NOOP("StudioCore", "The output path is invalid or already exists: %1")).arg(output)};
     }
-    const auto format = formatFromSuffix(target.suffix());
-    if (!format || *format == Format::aifc) {
-        throw Error{coreText(QT_TRANSLATE_NOOP("StudioCore", "The output extension must be .flac, .wav, .aiff, or .aif."))};
+    const auto suffixFormat = formatFromSuffix(target.suffix());
+    if (!suffixFormat || *suffixFormat == Format::aifc) {
+        throw Error{coreText(QT_TRANSLATE_NOOP("StudioCore", "The output extension must be .flac, .wav, .rf64, .bw64, .aiff, or .aif."))};
+    }
+    const auto format = outputFormat.value_or(*suffixFormat);
+    if (format != *suffixFormat && !(*suffixFormat == Format::wav && isWaveFormat(format))) {
+        throw Error{coreText(QT_TRANSLATE_NOOP("StudioCore", "The output extension does not match the selected format."))};
     }
 
     QFile sourceFile;
@@ -303,20 +327,25 @@ Conversion convert(const QString& input, const QString& output, const EncoderOpt
     auto reader = detail::openReader(sourceFile, control, true);
     auto warnings = reader->info.warnings;
     const auto inputBytes = reader->info.fileBytes;
-    if (*format != Format::flac && *format == reader->info.format) {
+    if (format != Format::flac && format == reader->info.format) {
         throw Error{coreText(QT_TRANSLATE_NOOP("StudioCore", "The input and output formats must differ, except for FLAC recompression."))};
     }
 
     detail::AtomicOutput outputFile(absolute);
+    const QStorageInfo storage(target.absolutePath());
+    const auto availableBytes = storage.isValid() && storage.isReady() ? storage.bytesAvailable() : -1;
+    if (availableBytes == 0) {
+        throw Error{coreText(QT_TRANSLATE_NOOP("StudioCore", "There is not enough free disk space for the output."))};
+    }
     auto& temp = outputFile.file;
     const auto start = std::chrono::steady_clock::now();
     std::unique_ptr<detail::Writer> writer;
-    if (*format == Format::flac) {
+    if (format == Format::flac) {
         writer = detail::makeFlac(temp, *reader, parseOptions(options.values), warnings);
     } else {
-        const auto metadata = detail::containerMetadata(*reader, *format, warnings, control);
-        writer = *format == Format::aiff ? detail::makeAiff(temp, reader->info, metadata)
-                                        : detail::makeWav(temp, reader->info, metadata);
+        const auto metadata = detail::containerMetadata(*reader, format, warnings, control);
+        writer = format == Format::aiff ? detail::makeAiff(temp, reader->info, metadata)
+                                        : detail::makeWav(temp, reader->info, metadata, format, availableBytes);
     }
     std::uint64_t frames = 0;
     for (;;) {
@@ -339,6 +368,9 @@ Conversion convert(const QString& input, const QString& output, const EncoderOpt
     reader.reset();
     reader = detail::openReader(sourceFile, control);
     auto decoded = detail::openReader(temp, control);
+    if (format != Format::flac && decoded->info.format == reader->info.format) {
+        throw Error{coreText(QT_TRANSLATE_NOOP("StudioCore", "The input and output formats must differ, except for FLAC recompression."))};
+    }
     auto pcm = compareReaders(*reader, *decoded, control);
     const auto outputBytes = temp.size();
     decoded.reset();

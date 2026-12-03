@@ -187,9 +187,9 @@ void addNumberTag(Tags& tags, QStringView key, QStringView value)
     }
 }
 
-bool ContainerTags::read(QFile& file, QByteArrayView id, quint32 size, Format format, const Control& control)
+bool ContainerTags::read(QFile& file, QByteArrayView id, quint64 chunkBytes, Format format, const Control& control)
 {
-    const bool wav = format == Format::wav;
+    const bool wav = isWaveFormat(format);
     const auto table = mappings(wav);
     const auto native = std::ranges::find(table, id, &NativeMapping::id);
     const bool id3 = id == "ID3 " || id == "id3 ";
@@ -199,10 +199,11 @@ bool ContainerTags::read(QFile& file, QByteArrayView id, quint32 size, Format fo
     if (!id3 && !info && !cset && !comt && native == table.end()) {
         return false;
     }
-    if (size > maxMetadataBytes - bytes_) {
+    if (chunkBytes > quint64(maxMetadataBytes - bytes_)) {
         tags_.omitted = true;
         return true;
     }
+    const auto size = qint64(chunkBytes);
     bytes_ += size;
     if (id3) {
         readId3(readExact(file, size), tags_, control);
@@ -228,11 +229,12 @@ bool ContainerTags::read(QFile& file, QByteArrayView id, quint32 size, Format fo
             const auto header = readExact(file, 8);
             const auto fieldId = QByteArrayView(header).first(4);
             const auto length = qFromLittleEndian<quint32>(header.constData() + 4);
-            const auto next = file.pos() + length + (length & 1U);
-            if (next > end) {
+            const auto alignedLength = qint64(length) + (length & 1U);
+            if (alignedLength > end - file.pos()) {
                 tags_.omitted = true;
                 break;
             }
+            const auto next = file.pos() + alignedLength;
             const auto match = std::ranges::find(table, fieldId, &NativeMapping::id);
             if (length && length <= maxTextBytes + 1 && match != table.end()) {
                 auto raw = readExact(file, length);
@@ -289,7 +291,7 @@ void ContainerTags::finish(Reader& reader, const Control& control)
         id3Keys.insert(key);
         id3Downgraded.insert(key + u'=' + asciiDowngrade(QStringView(entry).sliced(split + 1)));
     }
-    const bool wav = reader.info.format == Format::wav;
+    const bool wav = isWaveFormat(reader.info.format);
     bool conflict = false;
     bool downgraded = false;
     for (const auto& entry : native_) {
@@ -400,7 +402,7 @@ QByteArray containerMetadata(const Reader& input, Format target, Messages& warni
             "Some FLAC tags or blocks have no destination mapping or exceed a limit and were omitted.")));
     }
     const auto& tags = input.info.format == Format::flac ? flacTags : input.tags;
-    const bool wav = target == Format::wav;
+    const bool wav = isWaveFormat(target);
     auto chunks = nativeChunks(tags.text, wav);
     const auto id3 = writeId3(tags, warnings, control);
     if (!id3.isEmpty()) {

@@ -1,9 +1,9 @@
 Third-party notices
 
-Qt Base 6.12.1 uses LGPL 3.0. Qt Entry Point, the Qt Base translation catalogs and third-party code bundled in Qt are covered by their respective licenses. libFLAC 1.5.0 uses the BSD 3-Clause License.
+Qt Base and Qt Multimedia 6.12.1 use LGPL 3.0. Qt Entry Point, the Qt Base translation catalogs, and bundled components such as libjpeg-turbo and DR Libs are covered by their respective licenses. libFLAC 1.5.0 uses the BSD 3-Clause License.
 
 TagLib 2.3.2 uses MPL 1.1. Its utfcpp 4.2.0 dependency uses the Boost Software License 1.0.
 
-See THIRD_PARTY_NOTICES.md and the licenses folder in the installed directory for the complete notices, original license texts and component list. The Qt Base, Qt Translations, TagLib and utfcpp source archives are provided alongside this MSI. THIRD_PARTY_NOTICES.md includes their official download locations.
+See THIRD_PARTY_NOTICES.md and the licenses folder in the installed directory for the component list, notices and license texts. The Qt Base, Qt Multimedia, Qt Translations, TagLib and utfcpp source archives are provided alongside this MSI. THIRD_PARTY_NOTICES.md gives their official download locations and explains replacement of the Qt libraries under the LGPL.
 
 The checkbox applies to the FLAC Studio MIT License above. Each third-party component retains the permissions granted by its own license.

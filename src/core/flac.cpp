@@ -10,9 +10,8 @@
 using namespace Qt::StringLiterals;
 
 namespace studio::detail {
-namespace {
 
-void preflight(QFile& file, AudioInfo& info, const Control& control)
+void preflightFlac(QFile& file, AudioInfo& info, const Control& control)
 {
     seek(file, 4);
     int blocks = 0;
@@ -52,6 +51,8 @@ void preflight(QFile& file, AudioInfo& info, const Control& control)
     seek(file, 0);
 }
 
+namespace {
+
 class FlacReader final : public Reader {
 public:
     FlacReader(QFile& file, const Control& control, bool retainBlocks)
@@ -61,7 +62,7 @@ public:
         info.format = Format::flac;
         info.fileBytes = file.size();
         info.streamMd5 = QByteArray(16, '\0');
-        preflight(file, info, control_);
+        preflightFlac(file, info, control_);
         if (!decoder_ || !FLAC__stream_decoder_set_md5_checking(decoder_.get(), true) ||
             !FLAC__stream_decoder_set_metadata_respond_all(decoder_.get())) {
             throw Error{coreText(QT_TRANSLATE_NOOP("StudioCore", "Cannot create the FLAC decoder."))};
@@ -88,8 +89,32 @@ public:
         }
     }
 
+    bool seekFrame(std::uint64_t target) override
+    {
+        if (finished_ || target >= maxFrames || (info.frames && target >= info.frames)) {
+            return false;
+        }
+        control_.check();
+        samples_.clear();
+        decoded_ = target;
+        require(FLAC__stream_decoder_seek_absolute(decoder_.get(), target));
+        recordPosition();
+        buffered_ = !samples_.empty();
+        return buffered_;
+    }
+
+    std::uint64_t discoverFrames() override
+    {
+        const auto total = FLAC__stream_decoder_find_total_samples(decoder_.get());
+        control_.check();
+        return total <= maxFrames ? total : 0;
+    }
+
     std::span<const std::int32_t> next() override
     {
+        if (std::exchange(buffered_, false)) {
+            return samples_;
+        }
         samples_.clear();
         while (!finished_ && samples_.empty()) {
             control_.check();
@@ -262,6 +287,7 @@ private:
     unsigned maxBlock_{};
     bool frameError_{};
     bool finished_{};
+    bool buffered_{};
 };
 
 class FlacWriter final : public Writer {
@@ -273,6 +299,9 @@ public:
     {
         auto* enc = encoder_.get();
         const auto& input = source.info;
+        if (input.frames > maxFrames) {
+            throw Error{coreText(QT_TRANSLATE_NOOP("StudioCore", "The source exceeds the FLAC STREAMINFO sample count limit."))};
+        }
         if (!enc || !FLAC__stream_encoder_set_compression_level(enc, options.number(u"level", 5))) {
             throw Error{coreText(QT_TRANSLATE_NOOP("StudioCore", "Cannot create the FLAC encoder."))};
         }

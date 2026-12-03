@@ -2,6 +2,7 @@
 #include "widgets.hpp"
 
 #include <QComboBox>
+#include <QDir>
 #include <QFileDialog>
 #include <QFormLayout>
 #include <QHeaderView>
@@ -19,7 +20,7 @@ QWidget* StudioWindow::benchmarkPage()
     auto* page = new QWidget;
     auto* layout = widgets::layout(page);
     auto* form = new QFormLayout;
-    formRow(form, uiText(QT_TR_NOOP("Source file")), fileLine(benchmarkInput_, uiText(QT_TR_NOOP("Benchmark source"))));
+    formRow(form, uiText(QT_TR_NOOP("Source file")), fileLine(benchmarkInput_, uiText(QT_TR_NOOP("Benchmark source")), u"benchmark-input-folder"));
     auto* container = new QWidget;
     auto* row = new QHBoxLayout(container);
     row->setContentsMargins(0, 0, 0, 0);
@@ -29,10 +30,10 @@ QWidget* StudioWindow::benchmarkPage()
     row->addWidget(benchmarkMode_);
     benchmarkProfiles_ = action(uiText(QT_TR_NOOP("Choose profiles…")), [this] {
         const auto paths = QFileDialog::getOpenFileNames(this, tr("Choose FLAC Studio profiles to compare"),
-            {}, u"JSON (*.json)"_s, nullptr, QFileDialog::DontUseNativeDialog);
+            pickerDirectory(u"benchmark-profiles-folder"), u"JSON (*.json)"_s, nullptr, QFileDialog::DontUseNativeDialog);
         if (!paths.isEmpty()) {
-            profiles_ = paths;
-            setBenchmarkStatus(uiText(QT_TR_NOOP("Profiles selected: %1")).arg(paths.size()));
+            rememberFileDirectory(u"benchmark-profiles-folder", paths.first());
+            selectBenchmarkProfiles(paths);
         }
     });
     row->addWidget(benchmarkProfiles_);
@@ -104,13 +105,17 @@ QWidget* StudioWindow::benchmarkPage()
     buttons->addWidget(applyButton_);
     buttons->addStretch();
     exportBenchmark_ = action(uiText(QT_TR_NOOP("Export JSON…")), [this] {
-        const auto path = QFileDialog::getSaveFileName(this, tr("Export benchmark"), tr("FLAC-Studio-benchmark.json"),
+        const auto path = QFileDialog::getSaveFileName(this, tr("Export benchmark"),
+            QDir(pickerDirectory(u"benchmark-export-folder")).filePath(tr("FLAC-Studio-benchmark.json")),
             u"JSON (*.json)"_s, nullptr, QFileDialog::DontConfirmOverwrite | QFileDialog::DontUseNativeDialog);
         if (!path.isEmpty()) {
             startWork([this, path](std::stop_token stop) {
                 Control{stop, {}, {}}.check();
                 exportJson(path, QJsonDocument(toJson(*benchmarkReport_)));
-                post([this] { notify(uiText(QT_TR_NOOP("Benchmark report exported."))); });
+                post([this, path] {
+                    rememberFileDirectory(u"benchmark-export-folder", path);
+                    notify(uiText(QT_TR_NOOP("Benchmark report exported.")));
+                });
             });
         }
     });
@@ -118,6 +123,12 @@ QWidget* StudioWindow::benchmarkPage()
     layout->addLayout(buttons);
     refreshBenchmark();
     return page;
+}
+
+void StudioWindow::selectBenchmarkProfiles(const QStringList& paths)
+{
+    profiles_ = paths;
+    setBenchmarkStatus(uiText(QT_TR_NOOP("Profiles selected: %1")).arg(paths.size()));
 }
 
 void StudioWindow::refreshBenchmark()

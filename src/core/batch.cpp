@@ -107,7 +107,7 @@ std::vector<BatchJob> planBatch(const std::vector<Source>& sources, const QStrin
     for (const auto& source : sources) {
         control.check();
         const QFileInfo info(source.path);
-        BatchJob job{info.absoluteFilePath(), {}, {}};
+        BatchJob job{info.absoluteFilePath(), {}, {}, target};
         try {
             if (!info.isFile() || source.path.isEmpty()) {
                 throw Error{coreText(QT_TRANSLATE_NOOP("StudioCore", "The source file was not found."))};
@@ -197,7 +197,8 @@ std::vector<BatchResult> runBatch(const std::vector<BatchJob>& jobs, const Encod
                         callbacks.progress(index, state);
                     };
                 }
-                result.conversion = convert(result.job.input, result.job.output, validated, current);
+                result.conversion = convert(result.job.input, result.job.output, validated, current,
+                    result.job.outputFormat);
                 // 批次報告保留規格與雜湊，避免大量標籤預覽常駐記憶體。
                 auto& conversion = *result.conversion;
                 conversion.pcm.info.comments.clear();

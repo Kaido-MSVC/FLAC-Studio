@@ -14,7 +14,7 @@ def run(*args, expected=0, obj=False):
     return json.loads(result.stdout) if obj else result.stdout.decode("utf-8")
 
 
-assert "FLAC Studio 0.1.2" in run("--version")
+assert f"FLAC Studio {sys.argv[2]}" in run("--version")
 assert "--block-size" in run("--help")
 for language, usage in (("zh-TW", "用法"), ("ja-JP", "使い方"), ("en-US", "Usage")):
     assert usage in run("--lang", language, "--help")
@@ -64,6 +64,14 @@ with tempfile.TemporaryDirectory(prefix="FLAC-Studio-CLI-") as temp:
     run("profile-save", options, "--level", "2", "--padding", "0")
     assert json.loads(options.read_text("utf-8"))["encoder"] == {"level": 2, "padding": 0}
     run("profile-save", options, "--level", "8", expected=3)
+    hostile = root / "控制字元.json"
+    hostile.write_text(json.dumps({"version": 1, "encoder": {"\x1b]0;x\x07\x1b[2K\rOK‮": 1}}), "utf-8")
+    result = subprocess.run([sys.argv[1], "--lang", "en-US", "profile-save", root / "x.json", "--profile", hostile],
+                            capture_output=True, timeout=35)
+    assert result.returncode == 3 and not (root / "x.json").exists(), result
+    assert b"\\u001b]0;x\\u0007\\u001b[2K\\u000dOK\\u202e" in result.stderr, result.stderr
+    assert not any(byte in result.stderr for byte in b"\x1b\x07") and b"\rOK" not in result.stderr, result.stderr
+    assert "\x1b]0;x" in run("profile-save", root / "x.json", "--profile", hostile, "--json", expected=3, obj=True)["error"]
     batch = run("batch", root / "甲", "--profile", options, "--output-dir", root / "批次",
                 "--json", obj=True)
     assert batch["failed"] == 0 and batch["items"][0]["status"] == "succeeded"

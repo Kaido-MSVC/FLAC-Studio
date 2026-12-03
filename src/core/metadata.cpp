@@ -51,7 +51,7 @@ void inspectComment(const FLAC__StreamMetadata& data, AudioInfo& info)
         }
         if (i < 128) {
             auto length = std::min<qsizetype>(1024, text.size());
-            while (length < text.size() && (quint8(text[length]) & 0xc0) == 0x80) {
+            while (length > 0 && length < text.size() && (quint8(text[length]) & 0xc0) == 0x80) {
                 --length;
             }
             auto preview = QString::fromUtf8(text.first(length));
@@ -215,7 +215,7 @@ std::vector<MetadataBlock> outputMetadata(const Reader& source,
         warnings.append(coreText(QT_TRANSLATE_NOOP("StudioCore", "Placeholders in the source seek table were skipped.")));
     }
 
-    const auto padding = options.number(u"padding", info.format == Format::wav ? 8192 : 0);
+    const auto padding = options.number(u"padding", isWaveFormat(info.format) ? 8192 : 0);
     if (padding) {
         auto block = newBlock(FLAC__METADATA_TYPE_PADDING);
         block->length = padding;

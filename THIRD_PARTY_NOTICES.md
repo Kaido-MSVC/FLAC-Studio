@@ -1,10 +1,11 @@
-# FLAC Studio 1.0.0 第三方元件與授權
+# FLAC Studio 1.1.0 第三方元件與授權
 
 安裝版與免安裝版均附 `licenses/catalog.json`、授權原文及 Qt 原廠 SPDX 清冊。GUI 的「說明 → 授權資訊」內嵌同一份清冊與授權原文。完整的下游元件名稱、版本、原始著作權聲明、專案網址及授權檔路徑，見 [元件清冊](licenses/catalog.json)。
 
 | 元件 | 版本、授權與連結方式 |
 | --- | --- |
 | FLAC Studio 及原創圖示 | 2026 Kaido-MSVC。MIT License，見 [LICENSE](LICENSE) 及 [圖示來源](assets/README.md)。 |
+| TAK 解碼 DLL | Thomas Becker，TAK 2.3.3 x64，執行時動態載入。依原廠非商業條款使用，與 FLAC Studio 的 MIT 授權各自適用。啟用 TAK 的封裝附 `licenses/TAK-Decoder-2.3.3.txt`。 [原廠授權](packaging/TAK-Decoder-2.3.3.txt) |
 | libFLAC | 1.5.0，提交 `1507800de4b70e21be71f38caa0d9079d0bc6e45`，靜態連結，BSD-3-Clause。保留 Josh Coalson 和 Xiph.Org Foundation 原廠的 `COPYING.Xiph`。 [官方原始碼](https://github.com/xiph/flac/tree/1.5.0) |
 | TagLib | 2.3.2，提交 `deadc2990767dfbda0701e0ab35fdeea653db08f`，靜態連結，採上游雙授權提供的 MPL-1.1。用於 ID3 框架讀寫，未修改上游原始碼。 [對應原始碼](https://codeload.github.com/taglib/taglib/tar.gz/deadc2990767dfbda0701e0ab35fdeea653db08f) [MPL-1.1](licenses/MPL-1.1.txt) |
 | utfcpp | 4.2.0，提交 `2d8e20b22dcb3e9b3c4f52103182ebda949c6089`，TagLib 2.3.2 所固定的標頭依賴，採 BSL-1.0。 [對應原始碼](https://codeload.github.com/nemtrif/utfcpp/tar.gz/2d8e20b22dcb3e9b3c4f52103182ebda949c6089) [BSL-1.0](licenses/BSL-1.0.txt) |
@@ -34,3 +35,9 @@ Windows 執行緒介接在 `cmake/win32-flac`。建置時會在 libFLAC 編碼�
 執行所需的 Microsoft Visual C++ v14 x64 Runtime 由 Microsoft 提供，請個別取得。Windows SDK 用於建置，WASAPI、COM 與 Media Foundation 等執行元件來自 Windows。封裝檔案清單涵蓋應用程式、Qt DLL 與外掛及授權文件，排除 Windows SDK、Windows 系統 DLL、MSVC Runtime 二進位檔與 Runtime 安裝程式。 [Microsoft 可轉散發套件](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist) [Microsoft Visual C++ 再散布條款說明](https://learn.microsoft.com/cpp/windows/redistributing-visual-cpp-files) [WiX 使用條款](https://docs.firegiant.com/wix/osmf/)
 
 MSI 內嵌 WiX Toolset 7.0.0 的 UI 資源及 Util 啟動動作。兩者由 .NET Foundation 與貢獻者提供，採 Microsoft Reciprocal License。MSI 授權畫面附授權全文，本機候選套件附 `wix-7.0.0-source.zip`。 [WiX 授權](packaging/MS-RL.txt) [對應原始碼](https://github.com/wixtoolset/wix/tree/b8977d6f88e7b68e000bac226a2814f236770570)
+
+## TAK 2.3.3
+
+`TAK_2.3.3` 原廠封存的 `Sdk/Readme.html` 與 `Deco_Lib/Readme.html` 允許將未修改的 DLL，以原始檔名及獨立檔案形式，隨已編譯的非商業應用程式散布。商業應用須取得 Thomas Becker 事前書面同意。x64 `tak_deco_lib.dll` SHA-256 為 `8f0e97949187adccac9a469c64a0534c6bb296d5d73ac19f6c6e2902585f2a1f`，安裝時由 MSI 將它還原為同名獨立檔案。原廠授權原文同時附於啟用 TAK 的英文 MSI 授權頁及有效載荷。
+
+FLAC Studio 的 MIT 授權適用於本專案程式碼。TAK 授權對象為原廠解碼 DLL。原始碼封存的 TAK 整合程式由本專案撰寫，建置者自行取得外部原廠 SDK。原始碼封存排除 SDK 標頭、原廠部分原始碼、DLL 及編碼器。可透過 `-DSTUDIO_TAK=OFF` 建置純開源相依套件版本。 [原廠入口](https://www.thbeck.de/Tak/Tak.html) [外部 SDK 建置](README.md#使用外部-tak-sdk)

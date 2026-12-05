@@ -101,6 +101,14 @@ void showPcm(const PcmReport& report)
                         nullptr, int(info.spec.channels))
         .arg(info.spec.rate).arg(info.spec.bits).arg(info.frames)
         .arg(QString::fromLatin1(report.pcmMd5.toHex()), QString::fromLatin1(report.pcmSha256.toHex())));
+    if (report.sourceTakMd5) {
+        print((*report.sourceTakMd5).isEmpty() ? StudioCli::tr("TAK source MD5 is absent.") + u'\n'
+            : StudioCli::tr("TAK source MD5 verified: %1").arg(QString::fromLatin1(report.sourceTakMd5->toHex())) + u'\n');
+    }
+    if (report.comparisonTakMd5) {
+        print((*report.comparisonTakMd5).isEmpty() ? StudioCli::tr("Comparison TAK MD5 is absent.") + u'\n'
+            : StudioCli::tr("Comparison TAK MD5 verified: %1").arg(QString::fromLatin1(report.comparisonTakMd5->toHex())) + u'\n');
+    }
     for (const auto& warning : info.warnings) {
         print(visible(warning) + u'\n', true);
     }
@@ -207,9 +215,13 @@ std::optional<int> metadataCommand(const QStringList& args, const QCommandLinePa
     const auto& command = args.first();
     const bool structured = parser.isSet(u"json"_s);
     if ((command == u"tags" || command == u"cover-list") && args.size() == 2) {
-        const auto metadata = readFlacMetadata(args[1], control);
+        const auto metadata = readAudioMetadata(args[1], control);
         if (command == u"tags") {
-            json({{u"tags"_s, QJsonArray::fromStringList(metadata.comments)}});
+            QJsonObject result{{u"tags"_s, QJsonArray::fromStringList(metadata.comments)}};
+            if (metadata.readOnly) {
+                result.insert(u"read_only"_s, true);
+            }
+            json(result);
         } else {
             QJsonArray pictures;
             for (const auto& cover : metadata.covers) {
@@ -223,7 +235,7 @@ std::optional<int> metadataCommand(const QStringList& args, const QCommandLinePa
         return 0;
     }
     if (command == u"tag-batch" && args.size() >= 2 && parser.isSet(u"output-dir"_s)) {
-        const auto jobs = editFlacBatch(args.sliced(1), parser.value(u"output-dir"_s), tagOptions(parser), control);
+        const auto jobs = editAudioBatch(args.sliced(1), parser.value(u"output-dir"_s), tagOptions(parser), control);
         QJsonArray items;
         int failed = 0;
         for (const auto& job : jobs) {
@@ -248,7 +260,7 @@ std::optional<int> metadataCommand(const QStringList& args, const QCommandLinePa
         return failed ? 3 : 0;
     }
     if (command == u"cover-export" && args.size() == 4) {
-        const auto metadata = readFlacMetadata(args[1], control);
+        const auto metadata = readAudioMetadata(args[1], control);
         const auto index = unsignedArg(args[2], 1, 1024) - 1;
         if (index >= metadata.covers.size()) {
             throw Usage{cliText(QT_TRANSLATE_NOOP("StudioCli", "The picture index is out of range."))};
@@ -275,7 +287,7 @@ std::optional<int> metadataCommand(const QStringList& args, const QCommandLinePa
     } else {
         return {};
     }
-    const auto result = writeFlacEdit(args[1], args[2], edit, control);
+    const auto result = writeAudioEdit(args[1], args[2], edit, control);
     if (structured) {
         json(metadataResult(args[2], result));
     } else {
@@ -327,12 +339,35 @@ int execute(const QCommandLineParser& parser)
     };
     if (command == u"convert" && args.size() == 3) {
         const auto format = parser.isSet(u"format"_s) ? std::optional{outputFormat()} : std::nullopt;
-        const auto result = convert(args[1], args[2], optionsFrom(parser), control, format);
+        auto conversionControl = control;
+        DWORD consoleMode{};
+        if (!structured && GetConsoleMode(GetStdHandle(STD_ERROR_HANDLE), &consoleMode)) {
+            conversionControl.progress = [lastPhase = Phase::committing, lastStep = -1](Progress progress) mutable {
+                if (!progress.total || progress.phase == Phase::committing) {
+                    return;
+                }
+                const auto step = int(10.0 * (double(std::min(progress.completed, progress.total)) /
+                                              double(progress.total)));
+                if (progress.phase != lastPhase || step != lastStep) {
+                    const auto message = progress.phase == Phase::converting
+                        ? StudioCli::tr("Converting %1%") : StudioCli::tr("Verifying %1%");
+                    print(message.arg(step * 10) + u'\n', true);
+                    lastPhase = progress.phase;
+                    lastStep = step;
+                }
+            };
+        }
+        const auto result = convert(args[1], args[2], optionsFrom(parser), conversionControl, format);
         if (structured) {
             json(toJson(result));
         } else {
             print(StudioCli::tr("Verified and saved %1\n").arg(visible(result.output)));
             showPcm(result.pcm);
+            if (result.verifiedTakMd5) {
+                const auto& md5 = *result.verifiedTakMd5;
+                print((md5.isEmpty() ? StudioCli::tr("TAK source MD5 is absent.")
+                    : StudioCli::tr("TAK source MD5 verified: %1").arg(QString::fromLatin1(md5.toHex()))) + u'\n');
+            }
             for (const auto& warning : result.warnings) {
                 print(visible(warning) + u'\n', true);
             }
@@ -444,7 +479,8 @@ int execute(const QCommandLineParser& parser)
 
 void configure(QCommandLineParser& parser)
 {
-    parser.setApplicationDescription(StudioCli::tr("FLAC Studio lossless audio tool\n  convert <source> <output.wav|.rf64|.bw64|.flac|.aiff>\n  info <audio>\n  verify <audio> [comparison audio]\n  batch <file or folder>... --output-dir <folder>\n  benchmark <audio> [--levels 0,5,8 | --candidate profile.json | --search]\n  profile-save <profile.json>"));
+    parser.setApplicationDescription(StudioCli::tr("FLAC Studio lossless audio tool\n  convert <source> <output.wav|.rf64|.bw64|.flac|.aiff>\n  info <audio>\n  verify <audio> [comparison audio]\n  batch <file or folder>... --output-dir <folder>\n  benchmark <audio> [--levels 0,5,8 | --candidate profile.json | --search]\n  profile-save <profile.json>") +
+        u'\n' + StudioCli::tr("TAK input supports FLAC, WAV, RF64, and BW64 output."));
     parser.addHelpOption();
     parser.addVersionOption();
     parser.addOptions({
@@ -455,11 +491,11 @@ void configure(QCommandLineParser& parser)
         {u"output-dir"_s, StudioCli::tr("Batch output folder."), StudioCli::tr("path")},
         {u"recursive"_s, StudioCli::tr("Search source subfolders recursively.")},
         {u"preserve-folders"_s, StudioCli::tr("Preserve the source folder structure.")},
-        {u"set-tag"_s, StudioCli::tr("Set a FLAC tag. Repeat the key for multiple values."), u"KEY=VALUE"_s},
-        {u"append-tag"_s, StudioCli::tr("Append a value to a FLAC tag."), u"KEY=VALUE"_s},
-        {u"remove-tag"_s, StudioCli::tr("Remove all values of a FLAC tag."), u"KEY"_s},
-        {u"picture-type"_s, StudioCli::tr("FLAC picture type (0–20)."), u"0–20"_s, u"3"_s},
-        {u"description"_s, StudioCli::tr("Description for an imported FLAC picture."), u"text"_s},
+        {u"set-tag"_s, StudioCli::tr("Set an audio tag. Repeat the key for multiple values."), u"KEY=VALUE"_s},
+        {u"append-tag"_s, StudioCli::tr("Append a value to an audio tag."), u"KEY=VALUE"_s},
+        {u"remove-tag"_s, StudioCli::tr("Remove all values of an audio tag."), u"KEY"_s},
+        {u"picture-type"_s, StudioCli::tr("Picture type (FLAC 0–20, TAK 3 or 4)."), u"0–20"_s, u"3"_s},
+        {u"description"_s, StudioCli::tr("Description for an imported picture."), u"text"_s},
         {u"suffix"_s, StudioCli::tr("Add a numeric suffix to resolve name conflicts.")},
         {u"format"_s, StudioCli::tr("Output format: flac, wav, auto (WAV or RF64), rf64, bw64, or aiff."), StudioCli::tr("format"), u"flac"_s},
         {u"jobs"_s, StudioCli::tr("Maximum number of concurrent files."), StudioCli::tr("count"), u"2"_s},
@@ -477,12 +513,12 @@ void configure(QCommandLineParser& parser)
         parser.addOption({QString::fromLatin1(setting.key), QCoreApplication::translate("StudioCore", setting.help), value});
     }
     parser.setApplicationDescription(parser.applicationDescription() +
-        u"\n  tags <source.flac>\n  tag-edit <source.flac> <copy.flac> --set-tag KEY=VALUE\n"
-        "  tag-batch <source.flac>... --output-dir <folder> --set-tag KEY=VALUE\n"
-        "  cover-list <source.flac>\n  cover-add <source.flac> <copy.flac> <image>\n"
-        "  cover-replace <source.flac> <copy.flac> <index> <image>\n"
-        "  cover-remove <source.flac> <copy.flac> <index>\n"
-        "  cover-export <source.flac> <index> <image>"_s);
+        u"\n  tags <source.flac|.tak>\n  tag-edit <source.flac|.tak> <copy.flac|.tak> --set-tag KEY=VALUE\n"
+        "  tag-batch <source.flac|.tak>... --output-dir <folder> --set-tag KEY=VALUE\n"
+        "  cover-list <source.flac|.tak>\n  cover-add <source.flac|.tak> <copy.flac|.tak> <image>\n"
+        "  cover-replace <source.flac|.tak> <copy.flac|.tak> <index> <image>\n"
+        "  cover-remove <source.flac|.tak> <copy.flac|.tak> <index>\n"
+        "  cover-export <source.flac|.tak> <index> <image>"_s);
     parser.addPositionalArgument(StudioCli::tr("command"), StudioCli::tr("Operation and file paths."), StudioCli::tr("<command> [files…]"));
 }
 

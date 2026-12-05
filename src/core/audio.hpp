@@ -14,7 +14,7 @@
 
 namespace studio {
 
-enum class Format { wav, flac, aiff, aifc, rf64, bw64, wavAuto };
+enum class Format { wav, flac, aiff, aifc, rf64, bw64, wavAuto, tak };
 constexpr bool isWaveFormat(Format format)
 {
     return format == Format::wav || format == Format::rf64 ||
@@ -51,6 +51,8 @@ struct PcmReport {
     AudioInfo info;
     QByteArray pcmMd5;
     QByteArray pcmSha256;
+    std::optional<QByteArray> sourceTakMd5;
+    std::optional<QByteArray> comparisonTakMd5;
 };
 
 struct Progress {
@@ -85,12 +87,14 @@ struct Conversion {
     qint64 outputBytes{};
     std::chrono::microseconds encodeTime{};
     Messages warnings;
+    std::optional<QByteArray> verifiedTakMd5;
 };
 
 QString codecVersion();
 QString formatName(Format format);
 QString formatExtension(Format format);
 std::optional<Format> formatFromSuffix(QStringView suffix);
+bool isTakSuffix(QStringView suffix);
 AudioInfo inspect(const QString& input, const Control& control = {});
 PcmReport verify(const QString& input, const Control& control = {});
 PcmReport compare(const QString& input, const QString& output, const Control& control = {});

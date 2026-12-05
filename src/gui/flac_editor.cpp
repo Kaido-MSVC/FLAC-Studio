@@ -2,6 +2,7 @@
 #include "flac_edit.hpp"
 #include "widgets.hpp"
 
+#include <array>
 #include <QComboBox>
 #include <QDir>
 #include <QFileDialog>
@@ -166,17 +167,25 @@ QWidget* StudioWindow::metadataPage()
     const auto refresh = [=, this] {
         const bool single = state->single();
         const auto count = state->files.size();
-        source->setText(!count ? tr("Select FLAC files to edit.")
+        source->setText(!count ? tr("Select FLAC or TAK files to edit.")
             : single ? QFileInfo(state->files.first()).fileName()
             : tr("Selected files: %1").arg(count));
         source->setToolTip(state->files.join(u'\n'));
-        save->setEnabled(count && state->dirty());
+        if (state->metadata.readOnly) {
+            source->setText(source->text() + u" · " + tr("Read-only APEv2"));
+        }
+        save->setEnabled(count && state->dirty() && !state->metadata.readOnly);
         tagsPage->setEnabled(count != 0);
         editor->setTabEnabled(1, single);
-        revise->setEnabled(single && tags->currentRow() >= 0);
-        addCover->setEnabled(single);
-        for (auto* button : {replaceCover, exportCover, removeCover}) {
-            button->setEnabled(single && covers->currentRow() >= 0);
+        const auto editable = count != 0 && !state->metadata.readOnly;
+        for (auto* widget : std::array<QWidget*, 5>{key, value, set, append, remove}) {
+            widget->setEnabled(editable);
+        }
+        revise->setEnabled(editable && single && tags->currentRow() >= 0);
+        addCover->setEnabled(single && !state->metadata.readOnly);
+        exportCover->setEnabled(single && covers->currentRow() >= 0);
+        for (auto* button : {replaceCover, removeCover}) {
+            button->setEnabled(single && covers->currentRow() >= 0 && !state->metadata.readOnly);
         }
     };
     const auto showTags = [=, this] {
@@ -238,14 +247,14 @@ QWidget* StudioWindow::metadataPage()
     };
 
     const auto openFiles = [=, this](QStringList paths) {
-        if (state->dirty() && QMessageBox::question(this, tr("Unsaved FLAC changes"),
+        if (state->dirty() && QMessageBox::question(this, tr("Unsaved tag changes"),
                 tr("Discard the pending changes and open other files?"),
                 QMessageBox::Yes | QMessageBox::Cancel, QMessageBox::Cancel) != QMessageBox::Yes) {
             return false;
         }
         startWork([=, this, paths = std::move(paths)](std::stop_token stop) {
             const Control control{stop, {}, {}};
-            auto metadata = paths.size() == 1 ? readFlacMetadata(paths.first(), control) : FlacMetadata{};
+            auto metadata = paths.size() == 1 ? readAudioMetadata(paths.first(), control) : FlacMetadata{};
             control.check();
             post([=, this, paths = std::move(paths), metadata = std::move(metadata)] {
                 rememberFileDirectory(flacOpenFolder, paths.first());
@@ -270,10 +279,10 @@ QWidget* StudioWindow::metadataPage()
         });
         return true;
     };
-    action(uiText(QT_TR_NOOP("Open FLAC files…")), [=, this] {
-        const auto paths = QFileDialog::getOpenFileNames(this, tr("Open FLAC files…"),
+    action(uiText(QT_TR_NOOP("Open audio tags…")), [=, this] {
+        const auto paths = QFileDialog::getOpenFileNames(this, tr("Open audio tags…"),
             pickerDirectory(flacOpenFolder, QStandardPaths::writableLocation(QStandardPaths::MusicLocation)),
-            tr("FLAC files (*.flac)"));
+            tr("Audio tags (*.flac *.tak)"));
         if (!paths.isEmpty()) {
             openFiles(paths);
         }
@@ -281,9 +290,11 @@ QWidget* StudioWindow::metadataPage()
     action(uiText(QT_TR_NOOP("Save edited copy…")), [=, this] {
         const auto sourcePaths = state->files;
         const auto edits = state->edits;
+        const auto tak = isTakSuffix(QFileInfo(sourcePaths.first()).suffix());
         const auto destination = state->single()
             ? QFileDialog::getSaveFileName(this, tr("Save edited copy…"),
-                  pickerDirectory(flacSaveFolder, QFileInfo(sourcePaths.first()).absolutePath()), tr("FLAC files (*.flac)"),
+                  pickerDirectory(flacSaveFolder, QFileInfo(sourcePaths.first()).absolutePath()),
+                  tak ? tr("TAK files (*.tak)") : tr("FLAC files (*.flac)"),
                   nullptr, QFileDialog::DontConfirmOverwrite)
             : QFileDialog::getExistingDirectory(this, tr("Choose output folder"),
                   pickerDirectory(flacBatchFolder, QFileInfo(sourcePaths.first()).absolutePath()));
@@ -291,7 +302,7 @@ QWidget* StudioWindow::metadataPage()
             return;
         }
         const auto output = state->single() && QFileInfo(destination).suffix().isEmpty()
-            ? destination + u".flac" : destination;
+            ? destination + (tak ? u".tak"_s : u".flac"_s) : destination;
         results->clear();
         startWork([=, this](std::stop_token stop) {
             const Control control{stop, {}, {}};
@@ -299,11 +310,11 @@ QWidget* StudioWindow::metadataPage()
             std::optional<FlacMetadata> updated;
             bool saved = false;
             if (sourcePaths.size() == 1) {
-                static_cast<void>(writeFlacEdit(sourcePaths.first(), output, edits, control));
-                updated = readFlacMetadata(output);
+                static_cast<void>(writeAudioEdit(sourcePaths.first(), output, edits, control));
+                updated = readAudioMetadata(output);
                 messages.append(QDir::toNativeSeparators(output));
             } else {
-                for (const auto& job : editFlacBatch(sourcePaths, output, edits.tags, control)) {
+                for (const auto& job : editAudioBatch(sourcePaths, output, edits.tags, control)) {
                     const auto path = QDir::toNativeSeparators(job.result ? job.output : job.source);
                     messages.append(job.result ? path : path + u" — "_s + job.error.display());
                     saved = saved || job.result.has_value();
@@ -425,6 +436,14 @@ QWidget* StudioWindow::metadataPage()
             throw Error{uiText(QT_TR_NOOP("Save or reopen the files before adding more edits."))};
         }
         const auto row = replace ? selected : int(state->metadata.covers.size());
+        if (isTakSuffix(QFileInfo(state->files.first()).suffix()) &&
+            ((image.type != 3 && image.type != 4) ||
+             std::ranges::any_of(state->metadata.covers, [&](const CoverImage& existing) {
+                 return existing.type == image.type &&
+                     (!replace || &existing != &state->metadata.covers.at(selected));
+             }))) {
+            throw Error{uiText(QT_TR_NOOP("TAK supports one front cover (3) and one back cover (4)."))};
+        }
         state->edits.covers.append(CoverChange{replace ? std::optional<qsizetype>(row) : std::nullopt, image});
         if (replace) {
             state->metadata.covers[row] = std::move(image);
@@ -448,14 +467,14 @@ QWidget* StudioWindow::metadataPage()
     dropMetadataFiles_ = [=, this](const QStringList& paths) {
         if (std::ranges::all_of(paths, [](const QString& path) {
                 const QFileInfo file(path);
-                return file.isFile() && file.suffix().compare(u"flac", Qt::CaseInsensitive) == 0;
+                return file.isFile() && (file.suffix().compare(u"flac", Qt::CaseInsensitive) == 0 || isTakSuffix(file.suffix()));
             })) {
             return openFiles(paths);
         }
         if (editor->currentWidget() == coversPage) {
             const QFileInfo file(paths.first());
             const auto suffix = file.suffix().toLower();
-            if (!state->single() || paths.size() != 1 || !file.isFile() ||
+            if (!state->single() || state->metadata.readOnly || paths.size() != 1 || !file.isFile() ||
                 (suffix != u"jpg" && suffix != u"jpeg" && suffix != u"png")) {
                 notify(uiText(QT_TR_NOOP("Drop one JPEG or PNG image to add a cover.")));
                 return false;
@@ -463,7 +482,7 @@ QWidget* StudioWindow::metadataPage()
             import(paths.first(), false);
             return true;
         }
-        notify(uiText(QT_TR_NOOP("Drop FLAC files to edit their tags.")));
+        notify(uiText(QT_TR_NOOP("Drop FLAC or TAK files to edit their tags.")));
         return false;
     };
     action(uiText(QT_TR_NOOP("Remove cover")), [=] {
@@ -504,7 +523,7 @@ QWidget* StudioWindow::metadataPage()
         showTags();
         showCovers();
         covers->setHorizontalHeaderLabels({tr("Type"), tr("Format"), tr("Dimensions"), tr("Size")});
-        tags->setAccessibleName(tr("FLAC tags"));
+        tags->setAccessibleName(tr("Audio tags"));
         covers->setAccessibleName(tr("Covers"));
         results->setAccessibleName(tr("Metadata edit results"));
         showPreview();

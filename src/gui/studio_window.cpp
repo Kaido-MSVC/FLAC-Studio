@@ -6,6 +6,7 @@
 #include <QApplication>
 #include <QCheckBox>
 #include <QKeySequence>
+#include <QDialog>
 #include <QMenu>
 #include <QMenuBar>
 #include <QStackedLayout>
@@ -103,8 +104,7 @@ StudioWindow::StudioWindow(Translators& translators, QSettings& prefs)
     addTab(verifyTab_ = verifyPage(), uiText(QT_TR_NOOP("Audio verification")));
     addTab(benchmarkTab_ = benchmarkPage(), uiText(QT_TR_NOOP("Benchmark")));
     addTab(historyPage(), uiText(QT_TR_NOOP("Conversion history")));
-    addTab(preferencesPage(), uiText(QT_TR_NOOP("Preferences")));
-    addTab(metadataTab_ = metadataPage(), uiText(QT_TR_NOOP("FLAC tags")));
+    addTab(metadataTab_ = metadataPage(), uiText(QT_TR_NOOP("Audio tags")));
     addTab(playbackTab_ = playbackPage(), uiText(QT_TR_NOOP("Audio playback")));
     for (auto* widget : tabs_->findChildren<QWidget*>()) {
         if (widget->acceptDrops()) {
@@ -139,6 +139,20 @@ StudioWindow::StudioWindow(Translators& translators, QSettings& prefs)
     tabStyle->setParent(tabs_->tabBar());
     tabs_->tabBar()->setStyle(tabStyle);
     fileMenu();
+    auto* dialog = new QDialog(this);
+    dialog->setObjectName(u"preferencesDialog"_s);
+    dialog->setMinimumWidth(530);
+    auto* preferences = preferencesPage();
+    auto* preferencesLayout = new QVBoxLayout(dialog);
+    preferencesLayout->setContentsMargins(0, 0, 0, 0);
+    preferencesLayout->addWidget(preferences);
+    auto* settings = menuBar()->addMenu(QString{});
+    auto* openPreferences = settings->addAction(QString{}, dialog, &QDialog::open);
+    bind([this, dialog, settings, openPreferences] {
+        settings->setTitle(tr("&Settings"));
+        dialog->setWindowTitle(tr("Preferences"));
+        openPreferences->setText(tr("Preferences…"));
+    });
     helpMenu();
     restoreGeometry(prefs_.value(u"window-geometry"_s).toByteArray());
     if (const auto* display = screen(); display && !isMaximized() && !isFullScreen()) {
@@ -240,7 +254,8 @@ void StudioWindow::setWorking(bool working)
         runningOptions_.reset();
         activeFiles_.clear();
         for (auto& entry : entries_) {
-            setRowStatus(entry, stateLabel(entry.state));
+            setRowStatus(entry, !entry.state && entry.input.format == Format::tak && !entry.input.probeError.isEmpty()
+                ? entry.input.probeError : stateLabel(entry.state));
         }
         refreshSummary();
         refreshProgress();
@@ -481,6 +496,9 @@ void StudioWindow::addPaths(const QStringList& paths)
                 QueueSource item;
                 item.source = std::move(source);
                 const QFileInfo file(item.source.path);
+                if (isTakSuffix(file.suffix())) {
+                    item.format = Format::tak;
+                }
                 if (file.isFile()) {
                     item.bytes = file.size();
                 }
@@ -517,7 +535,8 @@ void StudioWindow::appendSources(std::vector<QueueSource> sources, std::size_t d
         auto* name = entry.cells[sourceFile];
         name->setText(QFileInfo(entry.input.source.path).fileName());
         name->setToolTip(QDir::toNativeSeparators(entry.input.source.path));
-        setRowStatus(entry, stateLabel({}));
+        setRowStatus(entry, entry.input.format == Format::tak && !entry.input.probeError.isEmpty()
+            ? entry.input.probeError : stateLabel({}));
         renderEntry(entry);
     }
     queue_->setSortingEnabled(true);
@@ -791,9 +810,19 @@ void StudioWindow::renderInfo(const AudioInfo& info, const PcmReport* pcm, bool 
         .arg(info.spec.rate).arg(info.spec.bits)
         .arg(info.frames).arg(info.fileBytes).arg(info.spec.channelMask, 0, 16);
     if (pcm) {
-        text += comparison ? tr("\nSample-by-sample comparison passed\n") : tr("\nAudio decoding and integrity checks passed\n");
+        text += comparison ? tr("\nSample-by-sample comparison passed\n") : tr("\nAudio decoding and available source hash checks passed\n");
         text += u"PCM MD5      %1\nPCM SHA-256  %2\n"_s.arg(
             QString::fromLatin1(pcm->pcmMd5.toHex()), QString::fromLatin1(pcm->pcmSha256.toHex()));
+    }
+    if (pcm && pcm->sourceTakMd5) {
+        const auto& md5 = *pcm->sourceTakMd5;
+        text += (md5.isEmpty() ? tr("TAK source MD5 is absent.")
+            : tr("TAK source MD5 verified: %1").arg(QString::fromLatin1(md5.toHex()))) + u'\n';
+    }
+    if (pcm && pcm->comparisonTakMd5) {
+        const auto& md5 = *pcm->comparisonTakMd5;
+        text += (md5.isEmpty() ? tr("Comparison TAK MD5 is absent.")
+            : tr("Comparison TAK MD5 verified: %1").arg(QString::fromLatin1(md5.toHex()))) + u'\n';
     }
     if (!info.streamMd5.isEmpty()) {
         text += u"FLAC STREAMINFO MD5  %1\n"_s.arg(QString::fromLatin1(info.streamMd5.toHex()));
@@ -1134,10 +1163,10 @@ bool StudioWindow::routeDroppedFiles(const QStringList& paths, const QPoint& pos
     if (page == playbackTab_) {
         const QFileInfo file(paths.first());
         const auto format = formatFromSuffix(file.suffix());
-        if (paths.size() == 1 && format && (*format == Format::flac || isWaveFormat(*format))) {
+        if (paths.size() == 1 && ((format && (*format == Format::flac || isWaveFormat(*format))) || isTakSuffix(file.suffix()))) {
             return openPlayback_(paths.first());
         }
-        notify(uiText(QT_TR_NOOP("Drop one FLAC, WAV, RF64 or BW64 file to play.")));
+        notify(uiText(QT_TR_NOOP("Drop one FLAC, WAV, RF64, BW64 or TAK file to play.")));
         return false;
     }
     if (page == benchmarkTab_ && std::ranges::all_of(paths, [](const QString& path) {
@@ -1150,7 +1179,7 @@ bool StudioWindow::routeDroppedFiles(const QStringList& paths, const QPoint& pos
     }
     const auto audio = std::ranges::all_of(paths, [](const QString& path) {
         const QFileInfo file(path);
-        return file.isFile() && formatFromSuffix(file.suffix()).has_value();
+        return file.isFile() && (formatFromSuffix(file.suffix()) || isTakSuffix(file.suffix()));
     });
     if (page == verifyTab_ && audio && paths.size() <= 2) {
         auto* comparisonRow = verifyOther_->parentWidget();

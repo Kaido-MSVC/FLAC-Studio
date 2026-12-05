@@ -144,7 +144,14 @@ void checkLayout(QWidget& page)
 void checkDialogs(StudioWindow& window, Language lang)
 {
     const auto menus = window.menuBar()->actions();
-    require(menus.size() == 2 && menus.front()->menu()->title() == translated("&File"), u"File menu was not retranslated"_s);
+    require(menus.size() == 3 && menus.front()->menu()->title() == translated("&File"), u"File menu was not retranslated"_s);
+    auto* settings = menus[1]->menu();
+    require(settings && settings->title() == translated("&Settings"), u"Settings menu title"_s);
+    settings->actions().front()->trigger();
+    auto* preferences = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+    require(preferences && preferences->windowTitle() == translated("Preferences"), u"Open preferences dialog"_s);
+    checkLayout(*preferences);
+    preferences->reject();
     auto* menu = menus.last()->menu();
     require(menu->title() == translated("&Help"), u"Help menu was not retranslated"_s);
     QTimer::singleShot(0, &window, [&] {
@@ -263,7 +270,7 @@ void checkAudioPickers(StudioWindow& window, QSettings& prefs, const QString& fo
     clear->click();
 
     open(button(window, "Add files…"), QFileDialog::ExistingFiles, sourceFolder, [&](QFileDialog& dialog) {
-        require(dialog.selectedNameFilter() == translated("Audio files (*.wav *.rf64 *.bw64 *.flac *.aif *.aiff *.aifc)"),
+        require(dialog.selectedNameFilter() == translated("Audio files (*.wav *.rf64 *.bw64 *.flac *.aif *.aiff *.aifc *.tak)"),
             u"Batch audio filter missing"_s);
         dialog.setDirectory(filesFolder);
         auto* filenames = dialog.findChild<QLineEdit*>(u"fileNameEdit"_s);
@@ -334,7 +341,7 @@ bool dropFiles(QWidget& target, const QStringList& paths)
 void checkPlaybackGui(StudioWindow& window, const QString& folder, const QStringList& large = {})
 {
     auto* tabs = window.findChild<QTabWidget*>();
-    tabs->setCurrentIndex(7);
+    tabs->setCurrentIndex(6);
     auto& page = *tabs->currentWidget();
     auto* devices = named<QComboBox>(page, translated("Audio output device"), &QWidget::accessibleName);
     auto* position = named<QSlider>(page, translated("Playback position"), &QWidget::accessibleName);
@@ -471,8 +478,8 @@ void checkPageDrops(StudioWindow& window, const QString& wave, const QString& fl
     auto* mode = named<QComboBox>(window, translated("Comparison mode"), &QWidget::accessibleName);
     require(dropFiles(window, {profile}) && mode->currentIndex() == 1 &&
             !dropFiles(window, {flac, profile}), u"Route benchmark profiles and reject mixed drops"_s);
-    tabs->setCurrentIndex(5);
-    require(!dropFiles(window, {wave}) && tabs->currentIndex() == 5 && queue->rowCount() == rows,
+    tabs->setCurrentIndex(4);
+    require(!dropFiles(window, {wave}) && tabs->currentIndex() == 4 && queue->rowCount() == rows,
         u"Unsupported page must not redirect files to conversion"_s);
     tabs->setCurrentIndex(original);
 }
@@ -604,12 +611,12 @@ void checkActiveWork(StudioWindow& window, const QString& folder, const QString&
 
         auto* tabs = window.findChild<QTabWidget*>();
         for (int index = 0; index < tabs->count(); ++index) {
-            if (tabs->tabText(index) == translated("FLAC tags")) {
+            if (tabs->tabText(index) == translated("Audio tags")) {
                 tabs->setCurrentIndex(index);
                 break;
             }
         }
-        require(tabs->tabText(tabs->currentIndex()) == translated("FLAC tags"), u"Missing FLAC editor tab"_s);
+        require(tabs->tabText(tabs->currentIndex()) == translated("Audio tags"), u"Missing FLAC editor tab"_s);
         const auto chooseFile = [&](const char* action, const QString& path, const QString& expectedDirectory = QString{}) {
             QTimer::singleShot(0, [&] {
                 auto* dialog = qobject_cast<QFileDialog*>(QApplication::activeModalWidget());
@@ -643,12 +650,12 @@ void checkActiveWork(StudioWindow& window, const QString& folder, const QString&
             }
         }
         static_cast<void>(studio::writeFlacEdit(output, fixture, initial));
-        chooseFile("Open FLAC files…", fixture);
+        chooseFile("Open audio tags…", fixture);
         const auto invalid = root.filePath(u"not-really.flac"_s);
         require(QFile::copy(input, invalid), u"Create a file with an invalid FLAC signature"_s);
-        chooseFile("Open FLAC files…", invalid, QFileInfo(fixture).absolutePath());
-        chooseFile("Open FLAC files…", {}, QFileInfo(fixture).absolutePath());
-        auto* tags = named<QTableWidget>(window, translated("FLAC tags"), &QWidget::accessibleName);
+        chooseFile("Open audio tags…", invalid, QFileInfo(fixture).absolutePath());
+        chooseFile("Open audio tags…", {}, QFileInfo(fixture).absolutePath());
+        auto* tags = named<QTableWidget>(window, translated("Audio tags"), &QWidget::accessibleName);
         require(tags->rowCount() == 45 && tags->columnWidth(0) >=
                 tags->fontMetrics().horizontalAdvance(u"REPLAYGAIN_REFERENCE_LOUDNESS"_s) + 16 &&
                 tags->horizontalHeader()->sectionResizeMode(0) == QHeaderView::Interactive &&
@@ -822,6 +829,81 @@ void checkCancelAndEmptyState(StudioWindow& window, const QString& folder)
     QCoreApplication::processEvents();
     require(!queue->isVisible() && retry->isHidden(), u"Clearing must restore the empty state"_s);
 }
+void checkTakBatch(StudioWindow& window, const QStringList& paths, bool missingDll)
+{
+    const auto first = QFileInfo(paths[0]);
+    const auto second = QFileInfo(paths[1]);
+    const QDir destination(paths[2]);
+    const auto firstOutput = destination.filePath(first.completeBaseName() + u".flac"_s);
+    const auto secondOutput = destination.filePath(second.completeBaseName() + u".flac"_s);
+    auto* queue = named<QTableWidget>(window, translated("Conversion queue"), &QWidget::accessibleName);
+    auto* clear = button(window, "Clear queue");
+    auto* start = button(window, "Start conversion");
+    auto* stop = button(window, "Cancel current operation");
+    named<QLineEdit>(window, translated("Output folder"), &QWidget::accessibleName)->setText(paths[2]);
+    const auto waitForImport = [&] {
+        until([&] { return clear->isEnabled() && queue->rowCount() == 2; }, u"Import both audio files"_s);
+    };
+    if (!missingDll) {
+        QTimer::singleShot(0, &window, [&] {
+            auto* dialog = qobject_cast<QFileDialog*>(QApplication::activeModalWidget());
+            require(dialog && dialog->fileMode() == QFileDialog::Directory, u"Open TAK folder dialog"_s);
+            dialog->setDirectory(first.dir().absoluteFilePath(u".."_s));
+            dialog->selectFile(first.absolutePath());
+            static_cast<QDialog*>(dialog)->accept();
+        });
+        button(window, "Add folder…")->click();
+        waitForImport();
+        clear->click();
+        QTimer::singleShot(0, &window, [&] {
+            auto* dialog = qobject_cast<QFileDialog*>(QApplication::activeModalWidget());
+            require(dialog && dialog->selectedNameFilter().contains(u"*.tak"), u"TAK file filter"_s);
+            dialog->setDirectory(first.absolutePath());
+            auto* names = dialog->findChild<QLineEdit*>(u"fileNameEdit"_s);
+            require(names, u"Multi-file name input"_s);
+            names->setText(u"\"%1\" \"%2\""_s.arg(first.fileName(), second.fileName()));
+            static_cast<QDialog*>(dialog)->accept();
+        });
+        button(window, "Add files…")->click();
+        waitForImport();
+        clear->click();
+    }
+    require(dropFiles(window, {paths[0], paths[1]}), u"Drag and drop both sources"_s);
+    waitForImport();
+    int takRows = 0;
+    for (int row = 0; row < queue->rowCount(); ++row) {
+        if (queue->item(row, 3)->text() != u"TAK") {
+            continue;
+        }
+        ++takRows;
+        if (missingDll) {
+            require(queue->item(row, 1)->toolTip().contains(u"TAK support is unavailable"), u"Missing DLL explanation"_s);
+        } else {
+            require(queue->item(row, 4)->data(Qt::UserRole).toUInt() == 44100 &&
+                    queue->item(row, 5)->data(Qt::UserRole).toUInt() == 8 &&
+                    queue->item(row, 6)->data(Qt::UserRole).toUInt() == 1, u"Display source TAK PCM specification"_s);
+        }
+    }
+    require(takRows == (missingDll ? 1 : 2) && start->isEnabled(), u"TAK entries enter the batch"_s);
+    if (!missingDll) {
+        start->click();
+        require(stop->isVisible(), u"Expose cancellation for TAK batch"_s);
+        stop->click();
+        until([&] { return stop->isHidden(); }, u"Cancel TAK GUI batch"_s);
+        require(!QFile::exists(firstOutput) && !QFile::exists(secondOutput), u"Cancel before TAK output commit"_s);
+    }
+    start->click();
+    until([&] { return stop->isHidden(); }, u"Finish TAK GUI conversion batch"_s);
+    require(QFile::exists(secondOutput) && studio::compare(paths[1], secondOutput).info.format == studio::Format::flac,
+            u"Second conversion PCM must match"_s);
+    if (missingDll) {
+        require(!QFile::exists(firstOutput), u"Missing TAK DLL cannot commit output"_s);
+    } else {
+        require(QFile::exists(firstOutput) && studio::compare(paths[0], firstOutput).info.format == studio::Format::flac,
+                u"First TAK conversion PCM must match"_s);
+    }
+}
+
 } // namespace
 
 int main(int argc, char** argv)
@@ -845,6 +927,34 @@ int main(int argc, char** argv)
     QTemporaryDir temp;
     require(temp.isValid(), u"Temporary test directory"_s);
     const auto configPath = temp.filePath(u"settings.ini"_s);
+    if (argc == 5 && (app.arguments()[1] == u"--tak-workflow" || app.arguments()[1] == u"--tak-missing")) {
+        QSettings prefs(configPath, QSettings::IniFormat);
+        prefs.setValue(u"language"_s, u"en-US"_s);
+        studio::Translators translations;
+        require(translations.select(Language::english), u"Load TAK test language"_s);
+        StudioWindow window(translations, prefs);
+        window.show();
+        const auto missing = app.arguments()[1] == u"--tak-missing";
+        const auto inputs = app.arguments().sliced(2);
+        checkTakBatch(window, inputs, missing);
+        if (!missing) {
+            auto* tabs = window.findChild<QTabWidget*>();
+            tabs->setCurrentIndex(2);
+            require(dropFiles(window, inputs.first(2)), u"Drop two TAK files for verification"_s);
+            auto* source = named<QLineEdit>(*tabs->currentWidget(), translated("Choose audio to verify"),
+                &QWidget::accessibleName);
+            require(source->text() == QDir::toNativeSeparators(inputs.first()), u"TAK verification input"_s);
+            tabs->setCurrentIndex(5);
+            require(dropFiles(window, {inputs.first()}), u"Drop TAK in audio tags"_s);
+            auto* tags = named<QTableWidget>(*tabs->currentWidget(), translated("Audio tags"), &QWidget::accessibleName);
+            until([=] { return tags->rowCount() > 0; }, u"Read TAK APEv2 tags in table"_s);
+            tabs->setCurrentIndex(6);
+            require(dropFiles(window, {inputs.first()}), u"Drop TAK to play"_s);
+            auto* play = button(*tabs->currentWidget(), "Play");
+            until([=] { return play->isEnabled(); }, u"Load TAK for QAudioSink"_s);
+        }
+        return EXIT_SUCCESS;
+    }
     if (argc == 4 && QByteArrayView(argv[1]) == "--playback-large") {
         QSettings prefs(configPath, QSettings::IniFormat);
         studio::Translators translations;
@@ -878,14 +988,14 @@ int main(int argc, char** argv)
         auto* theme = named<QComboBox>(window, translated("Color theme"), &QWidget::accessibleName);
         auto* tabs = window.findChild<QTabWidget*>();
         auto* bar = tabs->tabBar();
-        require(tabs->count() == 8, u"All pages"_s);
+        require(tabs->count() == 7, u"All pages"_s);
 
         for (const auto [lang, tabTitle] : {std::pair{Language::chinese, u"偏好設定"},
                                           {Language::japanese, u"環境設定"},
                                           {Language::english, u"Preferences"}}) {
             language->setCurrentIndex(int(lang));
-            require(translations.current() == lang && tabs->tabText(5) == QStringView(tabTitle),
-                u"Preferences text did not immediately change: "_s + tabs->tabText(5));
+            require(translations.current() == lang && window.findChild<QDialog*>(u"preferencesDialog"_s)->windowTitle() == QStringView(tabTitle),
+                u"Preferences title did not immediately change"_s);
             for (int color : {1, 2}) {
                 theme->setCurrentIndex(color);
                 window.resize(window.minimumSizeHint().expandedTo(window.minimumSize()));
@@ -945,7 +1055,7 @@ int main(int argc, char** argv)
             u"Language option was not stored"_s);
         StudioWindow restarted(translations, prefs);
         require(languages(restarted)->currentIndex() == int(Language::japanese) &&
-                restarted.findChild<QTabWidget*>()->tabText(5) == u"環境設定",
+                restarted.findChild<QDialog*>(u"preferencesDialog"_s)->windowTitle() == u"環境設定",
             u"Language did not survive constructing a fresh window and settings"_s);
         if (qEnvironmentVariable("QT_SCALE_FACTOR") == u"1") {
             require(prefs.value(u"source-folder"_s).toString() == temp.filePath(u"其他音樂"_s),
@@ -958,7 +1068,7 @@ int main(int argc, char** argv)
                         prefs.value(u"cover-import-folder"_s).toString() == temp.filePath(u"cover-input"_s) &&
                         prefs.value(u"flac-batch-output-folder"_s).toString() == temp.filePath(u"batch-output"_s),
                     u"Independent FLAC and cover directories must survive restart"_s);
-                restarted.findChild<QTabWidget*>()->setCurrentIndex(6);
+                restarted.findChild<QTabWidget*>()->setCurrentIndex(5);
                 const auto checkOpenDirectory = [&](const QString& expected) {
                     QTimer::singleShot(0, &restarted, [&] {
                         auto* dialog = qobject_cast<QFileDialog*>(QApplication::activeModalWidget());
@@ -966,7 +1076,7 @@ int main(int argc, char** argv)
                             u"FLAC open directory after restart or fallback"_s);
                         dialog->reject();
                     });
-                    button(restarted, "Open FLAC files…")->click();
+                    button(restarted, "Open audio tags…")->click();
                 };
                 checkOpenDirectory(temp.filePath(u"flac-input"_s));
                 prefs.setValue(u"flac-open-folder"_s, temp.filePath(u"missing-flac-directory"_s));
@@ -975,7 +1085,7 @@ int main(int argc, char** argv)
             }
         }
     }
-    std::cout << "3 languages, 2 themes, 8 pages and offline dialogs at DPR "
+    std::cout << "3 languages, 2 themes, 7 pages and offline dialogs at DPR "
               << app.primaryScreen()->devicePixelRatio() << '\n';
     return EXIT_SUCCESS;
 }

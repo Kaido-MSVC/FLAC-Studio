@@ -8,7 +8,8 @@
     [switch]$Asan,
     [switch]$MetadataOracles,
     [string]$PythonExecutable = '',
-    [switch]$SkipTests
+    [switch]$SkipTests,
+    [string]$TakSdk = ''
 )
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path -Parent $PSScriptRoot
@@ -23,10 +24,11 @@ $env:VSLANG = '1033'
 $QtRoot = (Resolve-Path -LiteralPath $QtRoot).Path
 if ($FlacSource) { $FlacSource = (Resolve-Path -LiteralPath $FlacSource).Path }
 if ($MetadataArchives) { $MetadataArchives = (Resolve-Path -LiteralPath $MetadataArchives).Path }
+if ($TakSdk) { $TakSdk = (Resolve-Path -LiteralPath $TakSdk).Path }
 if (![IO.Path]::IsPathRooted($BuildDir)) { $BuildDir = Join-Path $projectRoot $BuildDir }
 $python = @()
 if ($PythonExecutable) { $python += "-DPython3_EXECUTABLE=$PythonExecutable" }
-& cmake -S $projectRoot -B $BuildDir -G Ninja "-DCMAKE_PREFIX_PATH=$QtRoot" "-DCMAKE_BUILD_TYPE=$Configuration" "-DSTUDIO_FLAC_SOURCE=$FlacSource" "-DSTUDIO_METADATA_ARCHIVES=$MetadataArchives" "-DSTUDIO_ANALYZE=$($Analyze.IsPresent)" "-DSTUDIO_ASAN=$($Asan.IsPresent)" "-DSTUDIO_METADATA_ORACLES=$($MetadataOracles.IsPresent)" @python
+& cmake -S $projectRoot -B $BuildDir -G Ninja "-DCMAKE_PREFIX_PATH=$QtRoot" "-DCMAKE_BUILD_TYPE=$Configuration" "-DSTUDIO_FLAC_SOURCE=$FlacSource" "-DSTUDIO_METADATA_ARCHIVES=$MetadataArchives" "-DSTUDIO_ANALYZE=$($Analyze.IsPresent)" "-DSTUDIO_ASAN=$($Asan.IsPresent)" "-DSTUDIO_METADATA_ORACLES=$($MetadataOracles.IsPresent)" "-DSTUDIO_TAK=$([bool]$TakSdk)" "-DSTUDIO_TAK_SDK=$TakSdk" @python
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 & cmake --build $BuildDir
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
@@ -43,7 +45,9 @@ if (!$SkipTests -and !$Analyze -and !$Asan -and $Configuration -eq 'Release' -an
         foreach ($name in 'FLACStudio.exe','flac-studio-cli.exe') {
             $digests[$name] = (Get-FileHash -LiteralPath (Join-Path $BuildDir "bin/$name") -Algorithm SHA256).Hash
         }
-        [ordered]@{ commit = $revision; executables = $digests } | ConvertTo-Json |
+        $takEnabled = [bool](Get-Content -LiteralPath (Join-Path $BuildDir 'CMakeCache.txt') |
+            Where-Object { $_ -match '^STUDIO_TAK:BOOL=(ON|TRUE|1)$' })
+        [ordered]@{ commit = $revision; tak_enabled = $takEnabled; executables = $digests } | ConvertTo-Json |
             Set-Content -LiteralPath (Join-Path $BuildDir 'BUILD-RECEIPT.json') -Encoding utf8
     }
 }

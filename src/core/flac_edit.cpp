@@ -515,4 +515,85 @@ QList<FlacEditJob> editFlacBatch(const QStringList& files, const QString& folder
     return results;
 }
 
+#ifdef STUDIO_TAK
+namespace detail {
+FlacMetadata readTakMetadata(QFile& input, const Control& control);
+FlacEditResult writeTakEdit(QFile& input, const QString& output, const FlacEdit& edit, const Control& control);
+}
+#endif
+
+FlacMetadata readAudioMetadata(const QString& path, const Control& control)
+{
+    QFile input;
+    openSource(input, path);
+    const auto marker = readExact(input, 4);
+    if (marker != "tBaK") {
+        return readFlacMetadata(path, control);
+    }
+#ifdef STUDIO_TAK
+    return detail::readTakMetadata(input, control);
+#else
+    openTak(input, control, false);
+    return {};
+#endif
+}
+
+FlacEditResult writeAudioEdit(const QString& source, const QString& output,
+                              const FlacEdit& edit, const Control& control)
+{
+    QFile input;
+    openSource(input, source);
+    const auto marker = readExact(input, 4);
+    if (marker != "tBaK") {
+        return writeFlacEdit(source, output, edit, control);
+    }
+#ifdef STUDIO_TAK
+    return detail::writeTakEdit(input, output, edit, control);
+#else
+    openTak(input, control, false);
+    return {};
+#endif
+}
+
+QList<FlacEditJob> editAudioBatch(const QStringList& files, const QString& folder,
+                                  const QList<TagChange>& tags, const Control& control)
+{
+    if (tags.isEmpty() || files.size() > 20000) {
+        editError();
+    }
+    QStringList flac;
+    std::vector<Source> tak;
+    for (const auto& file : files) {
+        control.check();
+        if (isTakSuffix(QFileInfo(file).suffix())) {
+            tak.push_back({file, {}});
+        } else {
+            flac.append(file);
+        }
+    }
+    QList<FlacEditJob> result;
+    if (!flac.isEmpty() || tak.empty()) {
+        result = editFlacBatch(flac, folder, tags, control);
+    }
+    if (tak.empty()) {
+        return result;
+    }
+    QStringList check;
+    for (const auto& change : tags) {
+        applyFlacTagChange(check, change);
+    }
+    for (const auto& job : planBatch(tak, folder, Format::tak, false, Collision::report, control)) {
+        control.check();
+        auto& entry = result.emplaceBack(FlacEditJob{job.input, job.output, job.planningError, {}});
+        if (entry.error.isEmpty()) {
+            try {
+                entry.result = writeAudioEdit(job.input, job.output, {tags, {}, {}}, control);
+            } catch (const Error& error) {
+                entry.error = error.message;
+            }
+        }
+    }
+    return result;
+}
+
 } // namespace studio

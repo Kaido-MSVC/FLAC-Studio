@@ -231,7 +231,7 @@ QWidget* StudioWindow::playbackPage()
     connect(open, &QPushButton::clicked, page, [this] {
         const auto path = QFileDialog::getOpenFileName(this, tr("Open audio for playback"),
             pickerDirectory(openFolder, QStandardPaths::writableLocation(QStandardPaths::MusicLocation)),
-            tr("Playable audio (*.flac *.wav *.rf64 *.bw64)"));
+            tr("Playable audio (*.flac *.wav *.rf64 *.bw64 *.tak)"));
         if (!path.isEmpty()) {
             openPlayback_(path);
         }

@@ -183,6 +183,8 @@ private:
     quint16 byteOrder_{};
 };
 
+} // namespace
+
 void imageDimensions(Picture& image)
 {
     const QByteArrayView bytes(image.bytes);
@@ -220,6 +222,8 @@ void imageDimensions(Picture& image)
         pos += length;
     }
 }
+
+namespace {
 
 bool readPicture(QByteArrayView payload, unsigned version, QByteArrayView frame,
                  const id3::Header& header, Tags& tags)

@@ -4,6 +4,26 @@
 <context>
     <name>StudioCli</name>
     <message>
+        <source>Converting %1%</source>
+        <translation>Converting %1%</translation>
+    </message>
+    <message>
+        <source>Verifying %1%</source>
+        <translation>Verifying %1%</translation>
+    </message>
+    <message>
+        <source>TAK source MD5 is absent.</source>
+        <translation>TAK source MD5 is absent.</translation>
+    </message>
+    <message>
+        <source>TAK source MD5 verified: %1</source>
+        <translation>TAK source MD5 verified: %1</translation>
+    </message>
+    <message>
+        <source>TAK input requires FLAC output.</source>
+        <translation>TAK input requires FLAC output.</translation>
+    </message>
+    <message>
         <source>Tag values must use KEY=VALUE.</source>
         <translation>Tag values must use KEY=VALUE.</translation>
     </message>
@@ -282,9 +302,61 @@ File size %5 bytes, channel mask 0x%6
         <translation>Verified and saved %1
 </translation>
     </message>
+    <message>
+        <source>TAK input supports FLAC, WAV, RF64, and BW64 output.</source>
+        <translation>TAK input supports FLAC, WAV, RF64, and BW64 output.</translation>
+    </message>
+    <message>
+        <source>Set an audio tag. Repeat the key for multiple values.</source>
+        <translation>Set an audio tag. Repeat the key for multiple values.</translation>
+    </message>
+    <message>
+        <source>Append a value to an audio tag.</source>
+        <translation>Append a value to an audio tag.</translation>
+    </message>
+    <message>
+        <source>Remove all values of an audio tag.</source>
+        <translation>Remove all values of an audio tag.</translation>
+    </message>
+    <message>
+        <source>Picture type (FLAC 0–20, TAK 3 or 4).</source>
+        <translation>Picture type (FLAC 0–20, TAK 3 or 4).</translation>
+    </message>
+    <message>
+        <source>Description for an imported picture.</source>
+        <translation>Description for an imported picture.</translation>
+    </message>
+    <message>
+        <source>Comparison TAK MD5 is absent.</source>
+        <translation>Comparison TAK MD5 is absent.</translation>
+    </message>
+    <message>
+        <source>Comparison TAK MD5 verified: %1</source>
+        <translation>Comparison TAK MD5 verified: %1</translation>
+    </message>
 </context>
 <context>
     <name>StudioCore</name>
+    <message>
+        <source>TAK support is disabled in this build.</source>
+        <translation>TAK support is disabled in this build.</translation>
+    </message>
+    <message>
+        <source>TAK conversion supports FLAC output only.</source>
+        <translation>TAK conversion supports FLAC output only.</translation>
+    </message>
+    <message>
+        <source>TAK support is unavailable: %1</source>
+        <translation>TAK support is unavailable: %1</translation>
+    </message>
+    <message>
+        <source>The TAK APEv2 tag could not be read completely.</source>
+        <translation>The TAK APEv2 tag could not be read completely.</translation>
+    </message>
+    <message>
+        <source>TAK APEv2 field %1 could not be preserved.</source>
+        <translation>TAK APEv2 field %1 could not be preserved.</translation>
+    </message>
     <message>
         <source>Playback supports FLAC and integer PCM WAV, RF64 or BW64.</source>
         <translation>Playback supports FLAC and integer PCM WAV, RF64 or BW64.</translation>
@@ -1029,9 +1101,41 @@ File size %5 bytes, channel mask 0x%6
         <source>AIFF-C supports only NONE and sowt integer PCM (found %1).</source>
         <translation>AIFF-C supports only NONE and sowt integer PCM (found %1).</translation>
     </message>
+    <message>
+        <source>Supported audio formats are integer PCM WAV, RF64, BW64, AIFF, AIFF-C (NONE or sowt), native FLAC, and TAK.</source>
+        <translation>Supported audio formats are integer PCM WAV, RF64, BW64, AIFF, AIFF-C (NONE or sowt), native FLAC, and TAK.</translation>
+    </message>
+    <message>
+        <source>TAK conversion supports FLAC, WAV, RF64, and BW64 output.</source>
+        <translation>TAK conversion supports FLAC, WAV, RF64, and BW64 output.</translation>
+    </message>
+    <message>
+        <source>Playback supports FLAC, TAK, and integer PCM WAV, RF64 or BW64.</source>
+        <translation>Playback supports FLAC, TAK, and integer PCM WAV, RF64 or BW64.</translation>
+    </message>
+    <message>
+        <source>The TAK APEv2 tag layout cannot be edited safely.</source>
+        <translation>The TAK APEv2 tag layout cannot be edited safely.</translation>
+    </message>
+    <message>
+        <source>The TAK APEv2 tag layout or requested edit is unsupported.</source>
+        <translation>The TAK APEv2 tag layout or requested edit is unsupported.</translation>
+    </message>
+    <message>
+        <source>Choose a new .tak file for the edited copy.</source>
+        <translation>Choose a new .tak file for the edited copy.</translation>
+    </message>
+    <message>
+        <source>The source TAK metadata changed. Open it again before saving.</source>
+        <translation>The source TAK metadata changed. Open it again before saving.</translation>
+    </message>
 </context>
 <context>
     <name>StudioWindow</name>
+    <message>
+        <source>Audio files (*.wav *.rf64 *.bw64 *.flac *.aif *.aiff *.aifc *.tak)</source>
+        <translation>Audio files (*.wav *.rf64 *.bw64 *.flac *.aif *.aiff *.aifc *.tak)</translation>
+    </message>
     <message>
         <source>Audio playback</source>
         <translation>Audio playback</translation>
@@ -2176,6 +2280,82 @@ Sample-by-sample comparison passed
     <message>
         <source>The embedded license catalog could not be read.</source>
         <translation>The embedded license catalog could not be read.</translation>
+    </message>
+    <message>
+        <source>&amp;Settings</source>
+        <translation>&amp;Settings</translation>
+    </message>
+    <message>
+        <source>Preferences…</source>
+        <translation>Preferences…</translation>
+    </message>
+    <message>
+        <source>Audio tags</source>
+        <translation>Audio tags</translation>
+    </message>
+    <message>
+        <source>Playable audio (*.flac *.wav *.rf64 *.bw64 *.tak)</source>
+        <translation>Playable audio (*.flac *.wav *.rf64 *.bw64 *.tak)</translation>
+    </message>
+    <message>
+        <source>Drop one FLAC, WAV, RF64, BW64 or TAK file to play.</source>
+        <translation>Drop one FLAC, WAV, RF64, BW64 or TAK file to play.</translation>
+    </message>
+    <message>
+        <source>Select FLAC or TAK files to edit.</source>
+        <translation>Select FLAC or TAK files to edit.</translation>
+    </message>
+    <message>
+        <source>Unsaved tag changes</source>
+        <translation>Unsaved tag changes</translation>
+    </message>
+    <message>
+        <source>Open audio tags…</source>
+        <translation>Open audio tags…</translation>
+    </message>
+    <message>
+        <source>Audio tags (*.flac *.tak)</source>
+        <translation>Audio tags (*.flac *.tak)</translation>
+    </message>
+    <message>
+        <source>TAK files (*.tak)</source>
+        <translation>TAK files (*.tak)</translation>
+    </message>
+    <message>
+        <source>Drop FLAC or TAK files to edit their tags.</source>
+        <translation>Drop FLAC or TAK files to edit their tags.</translation>
+    </message>
+    <message>
+        <source>Read-only APEv2</source>
+        <translation>Read-only APEv2</translation>
+    </message>
+    <message>
+        <source>TAK supports one front cover (3) and one back cover (4).</source>
+        <translation>TAK supports one front cover (3) and one back cover (4).</translation>
+    </message>
+    <message>
+        <source>
+Audio decoding and available source hash checks passed
+</source>
+        <translation>
+Audio decoding and available source hash checks passed
+</translation>
+    </message>
+    <message>
+        <source>TAK source MD5 is absent.</source>
+        <translation>TAK source MD5 is absent.</translation>
+    </message>
+    <message>
+        <source>TAK source MD5 verified: %1</source>
+        <translation>TAK source MD5 verified: %1</translation>
+    </message>
+    <message>
+        <source>Comparison TAK MD5 is absent.</source>
+        <translation>Comparison TAK MD5 is absent.</translation>
+    </message>
+    <message>
+        <source>Comparison TAK MD5 verified: %1</source>
+        <translation>Comparison TAK MD5 verified: %1</translation>
     </message>
 </context>
 <context>

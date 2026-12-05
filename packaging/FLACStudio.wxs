@@ -104,6 +104,13 @@
             <Component Id="StudioManifest">
                 <File Id="StudioManifest" Source="!(bindpath.studio)\BUILD-MANIFEST.json"><PermissionEx Sddl="$(var.StudioFileSddl)" /></File>
             </Component>
+            <?ifdef StudioWithTak?>
+            <Component Id="StudioTakDecoder">
+                <File Id="StudioTakDecoder" Source="!(bindpath.studio)\tak_deco_lib.dll" KeyPath="yes">
+                    <PermissionEx Sddl="$(var.StudioFileSddl)" />
+                </File>
+            </Component>
+            <?endif?>
             <Component Id="StudioQt6Core">
                 <File Id="StudioQt6Core" Source="!(bindpath.studio)\Qt6Core.dll"><PermissionEx Sddl="$(var.StudioFileSddl)" /></File>
             </Component>

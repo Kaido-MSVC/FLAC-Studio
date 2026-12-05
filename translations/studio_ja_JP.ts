@@ -4,6 +4,26 @@
 <context>
     <name>StudioCli</name>
     <message>
+        <source>Converting %1%</source>
+        <translation>変換中 %1%</translation>
+    </message>
+    <message>
+        <source>Verifying %1%</source>
+        <translation>検証中 %1%</translation>
+    </message>
+    <message>
+        <source>TAK source MD5 is absent.</source>
+        <translation>入力 TAK ファイルに MD5 がありません。</translation>
+    </message>
+    <message>
+        <source>TAK source MD5 verified: %1</source>
+        <translation>入力 TAK の MD5 を検証しました：%1</translation>
+    </message>
+    <message>
+        <source>TAK input requires FLAC output.</source>
+        <translation>TAK 入力の出力形式は FLAC に限られます。</translation>
+    </message>
+    <message>
         <source>Tag values must use KEY=VALUE.</source>
         <translation>タグの値は KEY=VALUE 形式で指定してください。</translation>
     </message>
@@ -275,9 +295,61 @@ File size %5 bytes, channel mask 0x%6
         <translation>検証して保存しました: %1
 </translation>
     </message>
+    <message>
+        <source>TAK input supports FLAC, WAV, RF64, and BW64 output.</source>
+        <translation>TAK 入力は FLAC、WAV、RF64、BW64 に出力できます。</translation>
+    </message>
+    <message>
+        <source>Set an audio tag. Repeat the key for multiple values.</source>
+        <translation>オーディオタグを設定します。複数の値には同じキーを指定してください。</translation>
+    </message>
+    <message>
+        <source>Append a value to an audio tag.</source>
+        <translation>オーディオタグに値を追加します。</translation>
+    </message>
+    <message>
+        <source>Remove all values of an audio tag.</source>
+        <translation>オーディオタグのすべての値を削除します。</translation>
+    </message>
+    <message>
+        <source>Picture type (FLAC 0–20, TAK 3 or 4).</source>
+        <translation>画像の種類（FLAC は 0–20、TAK は 3 または 4）。</translation>
+    </message>
+    <message>
+        <source>Description for an imported picture.</source>
+        <translation>インポートする画像の説明。</translation>
+    </message>
+    <message>
+        <source>Comparison TAK MD5 is absent.</source>
+        <translation>比較対象の TAK に MD5 がありません。</translation>
+    </message>
+    <message>
+        <source>Comparison TAK MD5 verified: %1</source>
+        <translation>比較対象の TAK の MD5 検証に成功しました（%1）。</translation>
+    </message>
 </context>
 <context>
     <name>StudioCore</name>
+    <message>
+        <source>TAK support is disabled in this build.</source>
+        <translation>このビルドでは TAK のサポートが無効です。</translation>
+    </message>
+    <message>
+        <source>TAK conversion supports FLAC output only.</source>
+        <translation>TAK 変換の出力形式は FLAC のみです。</translation>
+    </message>
+    <message>
+        <source>TAK support is unavailable: %1</source>
+        <translation>TAK を利用できません：%1</translation>
+    </message>
+    <message>
+        <source>The TAK APEv2 tag could not be read completely.</source>
+        <translation>TAK の APEv2 タグを完全に読み取れませんでした。</translation>
+    </message>
+    <message>
+        <source>TAK APEv2 field %1 could not be preserved.</source>
+        <translation>TAK APEv2 のフィールド %1 を保持できませんでした。</translation>
+    </message>
     <message>
         <source>Playback supports FLAC and integer PCM WAV, RF64 or BW64.</source>
         <translation>FLAC と整数 PCM の WAV、RF64、BW64 を再生できます。</translation>
@@ -1022,9 +1094,41 @@ File size %5 bytes, channel mask 0x%6
         <source>AIFF-C supports only NONE and sowt integer PCM (found %1).</source>
         <translation>AIFF-C は NONE または sowt の整数 PCM にのみ対応しています（検出値 %1）。</translation>
     </message>
+    <message>
+        <source>Supported audio formats are integer PCM WAV, RF64, BW64, AIFF, AIFF-C (NONE or sowt), native FLAC, and TAK.</source>
+        <translation>整数 PCM WAV、RF64、BW64、AIFF、AIFF-C（NONE または sowt）、ネイティブ FLAC、TAK に対応しています。</translation>
+    </message>
+    <message>
+        <source>TAK conversion supports FLAC, WAV, RF64, and BW64 output.</source>
+        <translation>TAK は FLAC、WAV、RF64、BW64 に変換できます。</translation>
+    </message>
+    <message>
+        <source>Playback supports FLAC, TAK, and integer PCM WAV, RF64 or BW64.</source>
+        <translation>FLAC、TAK、整数 PCM の WAV、RF64、BW64 を再生できます。</translation>
+    </message>
+    <message>
+        <source>The TAK APEv2 tag layout cannot be edited safely.</source>
+        <translation>この TAK APEv2 タグ構造は安全に編集できません。</translation>
+    </message>
+    <message>
+        <source>The TAK APEv2 tag layout or requested edit is unsupported.</source>
+        <translation>この TAK APEv2 タグ構造または編集操作には対応していません。</translation>
+    </message>
+    <message>
+        <source>Choose a new .tak file for the edited copy.</source>
+        <translation>編集したコピーの保存先に新しい .tak ファイルを選択してください。</translation>
+    </message>
+    <message>
+        <source>The source TAK metadata changed. Open it again before saving.</source>
+        <translation>元の TAK メタデータが変更されました。保存する前に開き直してください。</translation>
+    </message>
 </context>
 <context>
     <name>StudioWindow</name>
+    <message>
+        <source>Audio files (*.wav *.rf64 *.bw64 *.flac *.aif *.aiff *.aifc *.tak)</source>
+        <translation>音声ファイル (*.wav *.rf64 *.bw64 *.flac *.aif *.aiff *.aifc *.tak)</translation>
+    </message>
     <message>
         <source>Audio playback</source>
         <translation>音声再生</translation>
@@ -2154,6 +2258,82 @@ Sample-by-sample comparison passed
     <message>
         <source>The embedded license catalog could not be read.</source>
         <translation>内蔵のライセンス一覧を読み込めませんでした。</translation>
+    </message>
+    <message>
+        <source>&amp;Settings</source>
+        <translation>設定(&amp;S)</translation>
+    </message>
+    <message>
+        <source>Preferences…</source>
+        <translation>環境設定…</translation>
+    </message>
+    <message>
+        <source>Audio tags</source>
+        <translation>オーディオタグ</translation>
+    </message>
+    <message>
+        <source>Playable audio (*.flac *.wav *.rf64 *.bw64 *.tak)</source>
+        <translation>再生可能な音声 (*.flac *.wav *.rf64 *.bw64 *.tak)</translation>
+    </message>
+    <message>
+        <source>Drop one FLAC, WAV, RF64, BW64 or TAK file to play.</source>
+        <translation>再生する FLAC、WAV、RF64、BW64、TAK ファイルを 1 つドロップしてください。</translation>
+    </message>
+    <message>
+        <source>Select FLAC or TAK files to edit.</source>
+        <translation>編集する FLAC または TAK ファイルを選択してください。</translation>
+    </message>
+    <message>
+        <source>Unsaved tag changes</source>
+        <translation>未保存のタグ変更</translation>
+    </message>
+    <message>
+        <source>Open audio tags…</source>
+        <translation>オーディオタグを開く…</translation>
+    </message>
+    <message>
+        <source>Audio tags (*.flac *.tak)</source>
+        <translation>オーディオタグ (*.flac *.tak)</translation>
+    </message>
+    <message>
+        <source>TAK files (*.tak)</source>
+        <translation>TAK ファイル (*.tak)</translation>
+    </message>
+    <message>
+        <source>Drop FLAC or TAK files to edit their tags.</source>
+        <translation>タグを編集する FLAC または TAK ファイルをドロップしてください。</translation>
+    </message>
+    <message>
+        <source>Read-only APEv2</source>
+        <translation>読み取り専用 APEv2</translation>
+    </message>
+    <message>
+        <source>TAK supports one front cover (3) and one back cover (4).</source>
+        <translation>TAK には表カバー（3）と裏カバー（4）を各 1 枚保存できます。</translation>
+    </message>
+    <message>
+        <source>
+Audio decoding and available source hash checks passed
+</source>
+        <translation>
+音声のデコードと利用可能なソースハッシュの検証に成功しました
+</translation>
+    </message>
+    <message>
+        <source>TAK source MD5 is absent.</source>
+        <translation>元の TAK に MD5 がありません。</translation>
+    </message>
+    <message>
+        <source>TAK source MD5 verified: %1</source>
+        <translation>元の TAK の MD5 検証に成功しました（%1）。</translation>
+    </message>
+    <message>
+        <source>Comparison TAK MD5 is absent.</source>
+        <translation>比較対象の TAK に MD5 がありません。</translation>
+    </message>
+    <message>
+        <source>Comparison TAK MD5 verified: %1</source>
+        <translation>比較対象の TAK の MD5 検証に成功しました（%1）。</translation>
     </message>
 </context>
 <context>

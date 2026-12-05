@@ -4,6 +4,26 @@
 <context>
     <name>StudioCli</name>
     <message>
+        <source>Converting %1%</source>
+        <translation>轉檔中 %1%</translation>
+    </message>
+    <message>
+        <source>Verifying %1%</source>
+        <translation>驗證中 %1%</translation>
+    </message>
+    <message>
+        <source>TAK source MD5 is absent.</source>
+        <translation>來源 TAK 檔案沒有 MD5。</translation>
+    </message>
+    <message>
+        <source>TAK source MD5 verified: %1</source>
+        <translation>已核對來源 TAK 的 MD5：%1</translation>
+    </message>
+    <message>
+        <source>TAK input requires FLAC output.</source>
+        <translation>TAK 來源須輸出為 FLAC。</translation>
+    </message>
+    <message>
         <source>Tag values must use KEY=VALUE.</source>
         <translation>標籤值須使用 KEY=VALUE 格式。</translation>
     </message>
@@ -275,9 +295,61 @@ File size %5 bytes, channel mask 0x%6
         <translation>已驗證並儲存 %1
 </translation>
     </message>
+    <message>
+        <source>TAK input supports FLAC, WAV, RF64, and BW64 output.</source>
+        <translation>TAK 輸入可輸出為 FLAC、WAV、RF64 及 BW64。</translation>
+    </message>
+    <message>
+        <source>Set an audio tag. Repeat the key for multiple values.</source>
+        <translation>設定音訊標籤。要加入多個值時可重複指定欄位名稱。</translation>
+    </message>
+    <message>
+        <source>Append a value to an audio tag.</source>
+        <translation>附加值至音訊標籤。</translation>
+    </message>
+    <message>
+        <source>Remove all values of an audio tag.</source>
+        <translation>移除音訊標籤欄位的所有值。</translation>
+    </message>
+    <message>
+        <source>Picture type (FLAC 0–20, TAK 3 or 4).</source>
+        <translation>圖片類型（FLAC 為 0–20，TAK 為 3 或 4）。</translation>
+    </message>
+    <message>
+        <source>Description for an imported picture.</source>
+        <translation>匯入圖片的描述。</translation>
+    </message>
+    <message>
+        <source>Comparison TAK MD5 is absent.</source>
+        <translation>比對檔案的 TAK 未儲存 MD5。</translation>
+    </message>
+    <message>
+        <source>Comparison TAK MD5 verified: %1</source>
+        <translation>比對檔案的 TAK MD5 驗證通過（%1）</translation>
+    </message>
 </context>
 <context>
     <name>StudioCore</name>
+    <message>
+        <source>TAK support is disabled in this build.</source>
+        <translation>此建置未啟用 TAK 支援。</translation>
+    </message>
+    <message>
+        <source>TAK conversion supports FLAC output only.</source>
+        <translation>TAK 轉檔僅支援輸出 FLAC。</translation>
+    </message>
+    <message>
+        <source>TAK support is unavailable: %1</source>
+        <translation>TAK 功能無法使用：%1</translation>
+    </message>
+    <message>
+        <source>The TAK APEv2 tag could not be read completely.</source>
+        <translation>無法完整讀取 TAK 的 APEv2 標籤。</translation>
+    </message>
+    <message>
+        <source>TAK APEv2 field %1 could not be preserved.</source>
+        <translation>無法保留 TAK APEv2 欄位 %1。</translation>
+    </message>
     <message>
         <source>Playback supports FLAC and integer PCM WAV, RF64 or BW64.</source>
         <translation>播放支援 FLAC，以及整數 PCM 的 WAV、RF64 或 BW64。</translation>
@@ -1022,9 +1094,41 @@ File size %5 bytes, channel mask 0x%6
         <source>AIFF-C supports only NONE and sowt integer PCM (found %1).</source>
         <translation>僅支援 AIFF-C 的 NONE 與 sowt 整數 PCM（偵測到 %1）。</translation>
     </message>
+    <message>
+        <source>Supported audio formats are integer PCM WAV, RF64, BW64, AIFF, AIFF-C (NONE or sowt), native FLAC, and TAK.</source>
+        <translation>支援整數 PCM WAV、RF64、BW64、AIFF、AIFF-C（NONE 或 sowt）、原生 FLAC 及 TAK。</translation>
+    </message>
+    <message>
+        <source>TAK conversion supports FLAC, WAV, RF64, and BW64 output.</source>
+        <translation>TAK 可轉換為 FLAC、WAV、RF64 及 BW64。</translation>
+    </message>
+    <message>
+        <source>Playback supports FLAC, TAK, and integer PCM WAV, RF64 or BW64.</source>
+        <translation>可播放 FLAC、TAK 及整數 PCM WAV、RF64 或 BW64。</translation>
+    </message>
+    <message>
+        <source>The TAK APEv2 tag layout cannot be edited safely.</source>
+        <translation>無法安全編輯這個 TAK APEv2 標籤結構。</translation>
+    </message>
+    <message>
+        <source>The TAK APEv2 tag layout or requested edit is unsupported.</source>
+        <translation>不支援這個 TAK APEv2 標籤結構或編輯操作。</translation>
+    </message>
+    <message>
+        <source>Choose a new .tak file for the edited copy.</source>
+        <translation>請為編輯後的副本選擇新的 .tak 檔案。</translation>
+    </message>
+    <message>
+        <source>The source TAK metadata changed. Open it again before saving.</source>
+        <translation>來源 TAK 中繼資料已變更。請重新開啟後再儲存。</translation>
+    </message>
 </context>
 <context>
     <name>StudioWindow</name>
+    <message>
+        <source>Audio files (*.wav *.rf64 *.bw64 *.flac *.aif *.aiff *.aifc *.tak)</source>
+        <translation>音訊檔案 (*.wav *.rf64 *.bw64 *.flac *.aif *.aiff *.aifc *.tak)</translation>
+    </message>
     <message>
         <source>Audio playback</source>
         <translation>音訊播放</translation>
@@ -2154,6 +2258,82 @@ Sample-by-sample comparison passed
     <message>
         <source>The embedded license catalog could not be read.</source>
         <translation>無法讀取內建授權清冊。</translation>
+    </message>
+    <message>
+        <source>&amp;Settings</source>
+        <translation>設定(&amp;S)</translation>
+    </message>
+    <message>
+        <source>Preferences…</source>
+        <translation>偏好設定…</translation>
+    </message>
+    <message>
+        <source>Audio tags</source>
+        <translation>音訊標籤</translation>
+    </message>
+    <message>
+        <source>Playable audio (*.flac *.wav *.rf64 *.bw64 *.tak)</source>
+        <translation>可播放的音訊 (*.flac *.wav *.rf64 *.bw64 *.tak)</translation>
+    </message>
+    <message>
+        <source>Drop one FLAC, WAV, RF64, BW64 or TAK file to play.</source>
+        <translation>拖放一個 FLAC、WAV、RF64、BW64 或 TAK 檔案以播放。</translation>
+    </message>
+    <message>
+        <source>Select FLAC or TAK files to edit.</source>
+        <translation>選取要編輯的 FLAC 或 TAK 檔案。</translation>
+    </message>
+    <message>
+        <source>Unsaved tag changes</source>
+        <translation>尚未儲存的標籤變更</translation>
+    </message>
+    <message>
+        <source>Open audio tags…</source>
+        <translation>開啟音訊標籤…</translation>
+    </message>
+    <message>
+        <source>Audio tags (*.flac *.tak)</source>
+        <translation>音訊標籤 (*.flac *.tak)</translation>
+    </message>
+    <message>
+        <source>TAK files (*.tak)</source>
+        <translation>TAK 檔案 (*.tak)</translation>
+    </message>
+    <message>
+        <source>Drop FLAC or TAK files to edit their tags.</source>
+        <translation>拖放 FLAC 或 TAK 檔案以編輯標籤。</translation>
+    </message>
+    <message>
+        <source>Read-only APEv2</source>
+        <translation>唯讀 APEv2</translation>
+    </message>
+    <message>
+        <source>TAK supports one front cover (3) and one back cover (4).</source>
+        <translation>TAK 可各儲存一張正面封面（3）及背面封面（4）。</translation>
+    </message>
+    <message>
+        <source>
+Audio decoding and available source hash checks passed
+</source>
+        <translation>
+音訊解碼與可用的來源雜湊檢查通過
+</translation>
+    </message>
+    <message>
+        <source>TAK source MD5 is absent.</source>
+        <translation>來源 TAK 未儲存 MD5。</translation>
+    </message>
+    <message>
+        <source>TAK source MD5 verified: %1</source>
+        <translation>來源 TAK MD5 驗證通過（%1）</translation>
+    </message>
+    <message>
+        <source>Comparison TAK MD5 is absent.</source>
+        <translation>比對檔案的 TAK 未儲存 MD5。</translation>
+    </message>
+    <message>
+        <source>Comparison TAK MD5 verified: %1</source>
+        <translation>比對檔案的 TAK MD5 驗證通過（%1）</translation>
     </message>
 </context>
 <context>

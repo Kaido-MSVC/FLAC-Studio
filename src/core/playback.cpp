@@ -20,9 +20,9 @@ PlaybackSource::PlaybackSource(const QString& path, std::stop_token stop)
     input_->path = path;
     input_->control.check();
     detail::openSource(input_->file, path);
-    input_->reader = detail::openReader(input_->file, input_->control);
-    if (info().format != Format::flac && !isWaveFormat(info().format)) {
-        throw Error{coreText(QT_TRANSLATE_NOOP("StudioCore", "Playback supports FLAC and integer PCM WAV, RF64 or BW64."))};
+    input_->reader = detail::openReader(input_->file, input_->control, true, true, false);
+    if (info().format != Format::flac && info().format != Format::tak && !isWaveFormat(info().format)) {
+        throw Error{coreText(QT_TRANSLATE_NOOP("StudioCore", "Playback supports FLAC, TAK, and integer PCM WAV, RF64 or BW64."))};
     }
     if (info().format == Format::flac && !info().frames) {
         const auto frames = input_->reader->discoverFrames();

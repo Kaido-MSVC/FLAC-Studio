@@ -32,6 +32,10 @@ if ($cache -notcontains 'CMAKE_BUILD_TYPE:STRING=Release' -or
     !($cache -match '^STUDIO_ANALYZE:BOOL=(OFF|FALSE|0)$')) { throw '封裝需要一般 Release 版本。' }
 $receipt = Get-Content -Raw -LiteralPath (Join-Path $BuildDir 'BUILD-RECEIPT.json') | ConvertFrom-Json -AsHashtable
 if ($receipt.commit -ne $revision) { throw '建置驗收紀錄與目前提交不同。' }
+$takEnabled = [bool]($cache -match '^STUDIO_TAK:BOOL=(ON|TRUE|1)$')
+if ($receipt.tak_enabled -isnot [bool] -or $receipt.tak_enabled -ne $takEnabled) {
+    throw '建置驗收紀錄的 TAK 組態與目前快取不符。'
+}
 foreach ($name in 'FLACStudio.exe','flac-studio-cli.exe') {
     if ((Get-FileHash -LiteralPath (Join-Path $BuildDir "bin/$name") -Algorithm SHA256).Hash -ne $receipt.executables[$name]) {
         throw "執行檔與測試時的雜湊不符：$name"
@@ -69,6 +73,16 @@ foreach ($name in $metadataHashes.Keys) {
         throw "$name 對應原始碼的 SHA-256 不符。"
     }
 }
+$takDll = $null
+if ($takEnabled) {
+    $takSdk = (($cache | Where-Object { $_ -match '^STUDIO_TAK_SDK:(PATH|UNINITIALIZED)=' }) -split '=', 2)[1]
+    if (!$takSdk -or ![IO.Path]::IsPathFullyQualified($takSdk)) { throw '缺少建置所用的外部 TAK SDK 路徑。' }
+    $takDll = Join-Path $takSdk 'Deco_Lib/x64/tak_deco_lib.dll'
+    if ((Get-FileHash -LiteralPath $takDll -Algorithm SHA256).Hash -ne
+        '8F0E97949187ADCCAC9A469C64A0534C6BB296D5D73AC19F6C6E2902585F2A1F') {
+        throw 'TAK 解碼 DLL 的 SHA-256 與原廠 2.3.3 x64 版本不符。'
+    }
+}
 if (Test-Path -LiteralPath $OutputDir) { throw '請指定全新的封裝輸出資料夾。' }
 $output = (New-Item -ItemType Directory -Path $OutputDir).FullName
 $payload = (New-Item -ItemType Directory -Path (Join-Path $output 'payload')).FullName
@@ -86,18 +100,30 @@ $imagePlugins = (New-Item -ItemType Directory -Path (Join-Path $payload 'imagefo
 Copy-Item -LiteralPath (Join-Path $QtRoot 'plugins/imageformats/qjpeg.dll') -Destination $imagePlugins
 $expected = @('FLACStudio.exe', 'flac-studio-cli.exe', 'Qt6Core.dll', 'Qt6Gui.dll', 'Qt6Widgets.dll',
     'Qt6Multimedia.dll', 'Qt6Network.dll',
-    'platforms/qwindows.dll', 'styles/qmodernwindowsstyle.dll', 'imageformats/qjpeg.dll') | Sort-Object
+    'platforms/qwindows.dll', 'styles/qmodernwindowsstyle.dll', 'imageformats/qjpeg.dll')
+if ($takDll) {
+    Copy-Item -LiteralPath $takDll -Destination $payload
+    if ((Get-FileHash -LiteralPath (Join-Path $payload 'tak_deco_lib.dll') -Algorithm SHA256).Hash -ne
+        '8F0E97949187ADCCAC9A469C64A0534C6BB296D5D73AC19F6C6E2902585F2A1F') {
+        throw '封裝中的 TAK 解碼 DLL 與預期 SHA-256 不符。'
+    }
+    $expected += 'tak_deco_lib.dll'
+}
+$expected = $expected | Sort-Object
 $actual = Get-ChildItem -LiteralPath $payload -Recurse -File | ForEach-Object {
     [IO.Path]::GetRelativePath($payload, $_.FullName).Replace('\', '/')
 } | Sort-Object
 if (Compare-Object $expected $actual) {
     throw "部署的執行檔與 DLL 清單不符：$($actual -join ', ')"
 }
+if ($takDll) {
+    Copy-Item -LiteralPath (Join-Path $root 'packaging/TAK-Decoder-2.3.3.txt') -Destination $licenseDir
+}
 @('[Paths]','Prefix = .','Plugins = .') | Set-Content -LiteralPath (Join-Path $payload 'qt.conf') -Encoding ascii
 Copy-Item -LiteralPath (Join-Path $root 'LICENSE'), (Join-Path $root 'README.md'), (Join-Path $root 'README.en.md'),
     (Join-Path $root 'THIRD_PARTY_NOTICES.md') -Destination $payload
 $docDir = (New-Item -ItemType Directory -Path (Join-Path $payload 'docs')).FullName
-Copy-Item -LiteralPath (Join-Path $root 'docs/RELEASE-NOTES-1.0.0.md') -Destination $docDir
+Copy-Item -LiteralPath (Join-Path $root "docs/RELEASE-NOTES-$version.md") -Destination $docDir
 Get-ChildItem -LiteralPath (Join-Path $root 'licenses') |
     Copy-Item -Destination $licenseDir -Recurse
 Copy-Item -LiteralPath (Join-Path $BuildDir 'licenses/libFLAC.txt'),

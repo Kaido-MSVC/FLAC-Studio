@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.28)
-project(FLACStudio VERSION 1.0.0 LANGUAGES C CXX RC)
+project(FLACStudio VERSION 1.1.0 LANGUAGES C CXX RC)
 
 if(NOT WIN32 OR NOT MSVC OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
     message(FATAL_ERROR "FLAC Studio requires an x64 MSVC environment.")
@@ -14,6 +14,8 @@ set(CMAKE_VS_GLOBALS "VcpkgEnabled=false")
 option(STUDIO_ANALYZE "Run MSVC code analysis on FLAC Studio sources" OFF)
 option(STUDIO_ASAN "Build with MSVC AddressSanitizer" OFF)
 option(STUDIO_METADATA_ORACLES "Test cross-format metadata with Mutagen and SoundFile" OFF)
+option(STUDIO_TAK "Enable TAK 2.3.3 decoding" OFF)
+set(STUDIO_TAK_SDK "" CACHE PATH "External TAK 2.3.3 SDK archive root")
 
 find_package(Qt6 6.12.1 EXACT REQUIRED COMPONENTS Core Widgets Multimedia LinguistTools)
 find_package(Git REQUIRED)
@@ -53,6 +55,25 @@ target_sources(studio_core PRIVATE src/core/container_tags.cpp src/core/id3.cpp 
 target_include_directories(studio_core PUBLIC src/core)
 target_link_libraries(studio_core PUBLIC Qt6::Core Qt6::Gui PRIVATE FLAC::FLAC tag ntdll)
 studio_target(studio_core)
+if(STUDIO_TAK)
+    if(NOT IS_ABSOLUTE "${STUDIO_TAK_SDK}" OR
+       NOT EXISTS "${STUDIO_TAK_SDK}/Sdk/Header/tak_deco_lib.h")
+        message(FATAL_ERROR "STUDIO_TAK requires STUDIO_TAK_SDK to point to the external TAK 2.3.3 archive.")
+    endif()
+    target_sources(studio_core PRIVATE src/core/tak.cpp)
+    target_include_directories(studio_core SYSTEM PRIVATE "${STUDIO_TAK_SDK}/Sdk/Header")
+    target_compile_definitions(studio_core PRIVATE STUDIO_TAK)
+    if(BUILD_TESTING)
+        add_executable(studio_tak_probe tests/tak_probe.cpp)
+        target_include_directories(studio_tak_probe SYSTEM PRIVATE "${STUDIO_TAK_SDK}/Sdk/Header")
+        target_link_libraries(studio_tak_probe PRIVATE studio_core FLAC::FLAC)
+        studio_target(studio_tak_probe)
+        add_test(NAME tak_core COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/tak.py"
+            $<TARGET_FILE:studio_tak_probe> "${STUDIO_TAK_SDK}" "${CMAKE_BINARY_DIR}/tak-evidence")
+        set_tests_properties(tak_core PROPERTIES TIMEOUT 120
+            ENVIRONMENT_MODIFICATION "PATH=path_list_prepend:$<TARGET_FILE_DIR:Qt6::Core>")
+    endif()
+endif()
 if(BUILD_TESTING)
     add_executable(studio_core_test tests/core.cpp)
     target_link_libraries(studio_core_test PRIVATE studio_core FLAC::FLAC)
@@ -136,6 +157,13 @@ if(BUILD_TESTING)
     studio_target(studio_gui_test)
     studio_information(studio_gui_test)
     set_target_properties(studio_gui_test PROPERTIES AUTORCC ON AUTOMOC ON)
+    if(STUDIO_TAK)
+        add_test(NAME tak_frontends COMMAND "${Python3_EXECUTABLE}" "${PROJECT_SOURCE_DIR}/tests/tak_frontends.py"
+            $<TARGET_FILE:flac-studio-cli> $<TARGET_FILE:studio_gui_test> "${STUDIO_TAK_SDK}"
+            "${CMAKE_BINARY_DIR}/tak-evidence")
+        set_tests_properties(tak_frontends PROPERTIES TIMEOUT 120 RUN_SERIAL TRUE
+            ENVIRONMENT "PYTHONDONTWRITEBYTECODE=1")
+    endif()
     foreach(scale IN ITEMS 1 1.25 1.5 2)
         add_test(NAME gui_scale_${scale} COMMAND studio_gui_test)
         set_tests_properties(gui_scale_${scale} PROPERTIES TIMEOUT 60 RUN_SERIAL TRUE

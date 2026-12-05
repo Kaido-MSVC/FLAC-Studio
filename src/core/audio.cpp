@@ -1,5 +1,6 @@
 #include "io.hpp"
 #include "options.hpp"
+#include "tak.hpp"
 
 #include <QCryptographicHash>
 #include <QDir>
@@ -90,7 +91,15 @@ QByteArray packPcm(std::span<const std::int32_t> samples, unsigned bytes, bool u
     return data;
 }
 
-std::unique_ptr<Reader> openReader(QFile& file, const Control& control, bool retainBlocks)
+#ifndef STUDIO_TAK
+std::unique_ptr<Reader> openTak(QFile&, const Control& control, bool, bool)
+{
+    control.check();
+    throw Error{coreText(QT_TRANSLATE_NOOP("StudioCore", "TAK support is disabled in this build."))};
+}
+#endif
+
+std::unique_ptr<Reader> openReader(QFile& file, const Control& control, bool retainBlocks, bool allowTak, bool sequentialTak)
 {
     control.check();
     seek(file, 0);
@@ -105,7 +114,10 @@ std::unique_ptr<Reader> openReader(QFile& file, const Control& control, bool ret
     if (marker == "FORM") {
         return openAiff(file, control);
     }
-    throw Error{coreText(QT_TRANSLATE_NOOP("StudioCore", "Supported audio formats are integer PCM WAV, RF64, BW64, AIFF, AIFF-C (NONE or sowt), and native FLAC."))};
+    if (allowTak && marker == "tBaK") {
+        return openTak(file, control, sequentialTak, retainBlocks);
+    }
+    throw Error{coreText(QT_TRANSLATE_NOOP("StudioCore", "Supported audio formats are integer PCM WAV, RF64, BW64, AIFF, AIFF-C (NONE or sowt), native FLAC, and TAK."))};
 }
 
 } // namespace detail
@@ -138,7 +150,7 @@ public:
         if (!info.streamMd5.isEmpty() && md5 != info.streamMd5) {
             throw Error{coreText(QT_TRANSLATE_NOOP("StudioCore", "Decoded PCM MD5 differs from the FLAC STREAMINFO value."))};
         }
-        return {info, md5, sha_.result()};
+        return {info, md5, sha_.result(), {}, {}};
     }
 
 private:
@@ -194,6 +206,12 @@ PcmReport compareReaders(Reader& source, Reader& output, const Control& control)
     if (a.pcmMd5 != b.pcmMd5 || a.pcmSha256 != b.pcmSha256) {
         throw Error{coreText(QT_TRANSLATE_NOOP("StudioCore", "PCM hashes do not match."))};
     }
+    if (source.info.format == Format::tak) {
+        b.sourceTakMd5 = source.rawSourceMd5;
+    }
+    if (output.info.format == Format::tak) {
+        b.comparisonTakMd5 = output.rawSourceMd5;
+    }
     return b;
 }
 
@@ -201,8 +219,8 @@ PcmReport compareReaders(Reader& source, Reader& output, const Control& control)
 
 PcmReport detail::comparePcmFiles(QFile& source, QFile& output, const Control& control)
 {
-    auto original = openReader(source, control);
-    auto edited = openReader(output, control);
+    auto original = openReader(source, control, false, true);
+    auto edited = openReader(output, control, false, true);
     return compareReaders(*original, *edited, control);
 }
 
@@ -218,6 +236,7 @@ QString formatName(Format format)
     case Format::flac: return u"FLAC"_s;
     case Format::aiff: return u"AIFF"_s;
     case Format::aifc: return u"AIFF-C"_s;
+    case Format::tak: return u"TAK"_s;
     }
     return {};
 }
@@ -232,6 +251,7 @@ QString formatExtension(Format format)
     case Format::flac: return u".flac"_s;
     case Format::aiff: return u".aiff"_s;
     case Format::aifc: return u".aifc"_s;
+    case Format::tak: return u".tak"_s;
     }
     return {};
 }
@@ -259,12 +279,17 @@ std::optional<Format> formatFromSuffix(QStringView suffix)
     return {};
 }
 
+bool isTakSuffix(QStringView suffix)
+{
+    return suffix.compare(u"tak", Qt::CaseInsensitive) == 0;
+}
+
 AudioInfo inspect(const QString& input, const Control& control)
 {
     control.check();
     QFile file;
     detail::openSource(file, input);
-    return detail::openReader(file, control)->info;
+    return detail::openReader(file, control, false, true)->info;
 }
 
 PcmReport verify(const QString& input, const Control& control)
@@ -272,7 +297,7 @@ PcmReport verify(const QString& input, const Control& control)
     control.check();
     QFile file;
     detail::openSource(file, input);
-    auto reader = detail::openReader(file, control);
+    auto reader = detail::openReader(file, control, false, true);
     PcmHashes hash(reader->info.spec);
     std::uint64_t frames = 0;
     for (;;) {
@@ -285,7 +310,11 @@ PcmReport verify(const QString& input, const Control& control)
         frames += samples.size() / reader->info.spec.channels;
     }
     control.check();
-    return hash.result(reader->info);
+    auto result = hash.result(reader->info);
+    if (reader->info.format == Format::tak) {
+        result.sourceTakMd5 = reader->rawSourceMd5;
+    }
+    return result;
 }
 
 PcmReport compare(const QString& input, const QString& output, const Control& control)
@@ -294,8 +323,8 @@ PcmReport compare(const QString& input, const QString& output, const Control& co
     QFile first, second;
     detail::openSource(first, input);
     detail::openSource(second, output);
-    auto source = detail::openReader(first, control);
-    auto dest = detail::openReader(second, control);
+    auto source = detail::openReader(first, control, false, true);
+    auto dest = detail::openReader(second, control, false, true);
     auto result = compareReaders(*source, *dest, control);
     for (const auto& warning : source->info.warnings) {
         result.info.warnings.append(coreText(QT_TRANSLATE_NOOP("StudioCore", "Source: %1")).arg(warning));
@@ -303,8 +332,11 @@ PcmReport compare(const QString& input, const QString& output, const Control& co
     return result;
 }
 
-Conversion convert(const QString& input, const QString& output, const EncoderOptions& options,
-                   const Control& control, std::optional<Format> outputFormat)
+namespace {
+
+Conversion convertAudio(const QString& input, const QString& output, const EncoderOptions& options,
+                        const Control& control, std::optional<Format> outputFormat,
+                        bool requireTak = false)
 {
     control.check();
     const QFileInfo target(output);
@@ -324,7 +356,17 @@ Conversion convert(const QString& input, const QString& output, const EncoderOpt
 
     QFile sourceFile;
     detail::openSource(sourceFile, input);
-    auto reader = detail::openReader(sourceFile, control, true);
+    const auto openInput = [&](bool retainBlocks) {
+        if (requireTak) {
+            return detail::openTak(sourceFile, control, true, retainBlocks);
+        }
+        return detail::openReader(sourceFile, control, retainBlocks, true);
+    };
+    auto reader = openInput(true);
+    const auto takInput = reader->info.format == Format::tak;
+    if (takInput && format != Format::flac && !isWaveFormat(format)) {
+        throw Error{coreText(QT_TRANSLATE_NOOP("StudioCore", "TAK conversion supports FLAC, WAV, RF64, and BW64 output."))};
+    }
     auto warnings = reader->info.warnings;
     const auto inputBytes = reader->info.fileBytes;
     if (format != Format::flac && format == reader->info.format) {
@@ -366,17 +408,34 @@ Conversion convert(const QString& input, const QString& output, const EncoderOpt
         std::chrono::steady_clock::now() - start);
     control.check();
     reader.reset();
-    reader = detail::openReader(sourceFile, control);
+    reader = openInput(false);
     auto decoded = detail::openReader(temp, control);
     if (format != Format::flac && decoded->info.format == reader->info.format) {
         throw Error{coreText(QT_TRANSLATE_NOOP("StudioCore", "The input and output formats must differ, except for FLAC recompression."))};
     }
     auto pcm = compareReaders(*reader, *decoded, control);
+    const auto verifiedTakMd5 = takInput ? std::optional{reader->rawSourceMd5} : std::nullopt;
     const auto outputBytes = temp.size();
     decoded.reset();
     control.update(Phase::committing, frames, frames);
     outputFile.commit(control);
-    return {absolute, std::move(pcm), inputBytes, outputBytes, elapsed, std::move(warnings)};
+    return {absolute, std::move(pcm), inputBytes, outputBytes, elapsed, std::move(warnings), verifiedTakMd5};
+}
+
+} // namespace
+
+Conversion convert(const QString& input, const QString& output, const EncoderOptions& options,
+                   const Control& control, std::optional<Format> outputFormat)
+{
+    return convertAudio(input, output, options, control, outputFormat);
+}
+
+TakConversion convertTakToFlac(const QString& input, const QString& output,
+                              const EncoderOptions& options, const Control& control)
+{
+    auto conversion = convertAudio(input, output, options, control, Format::flac, true);
+    auto md5 = conversion.verifiedTakMd5.value();
+    return {std::move(conversion), std::move(md5)};
 }
 
 } // namespace studio

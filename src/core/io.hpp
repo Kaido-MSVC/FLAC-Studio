@@ -77,6 +77,7 @@ public:
     virtual bool seekFrame(std::uint64_t) { return false; }
     virtual std::uint64_t discoverFrames() { return info.frames; }
     AudioInfo info;
+    QByteArray rawSourceMd5;
     std::vector<MetadataBlock> blocks;
     Tags tags;
 };
@@ -97,10 +98,13 @@ private:
     bool csetInvalid_{};
 };
 
-std::unique_ptr<Reader> openReader(QFile& file, const Control& control, bool retainBlocks = false);
+std::unique_ptr<Reader> openReader(QFile& file, const Control& control, bool retainBlocks = false,
+                                   bool allowTak = false, bool sequentialTak = true);
 std::unique_ptr<Reader> openWav(QFile& file, const Control& control);
 std::unique_ptr<Reader> openAiff(QFile& file, const Control& control);
 std::unique_ptr<Reader> openFlac(QFile& file, const Control& control, bool retainBlocks);
+std::unique_ptr<Reader> openTak(QFile& file, const Control& control, bool sequential,
+                                bool retainTags = false);
 void preflightFlac(QFile& file, AudioInfo& info, const Control& control);
 PcmReport comparePcmFiles(QFile& source, QFile& output, const Control& control);
 

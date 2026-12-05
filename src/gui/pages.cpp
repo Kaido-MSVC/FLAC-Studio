@@ -72,7 +72,7 @@ QWidget* StudioWindow::fileLine(QLineEdit*& edit, Text title, QStringView direct
             const auto useCurrent = QDir::isAbsolutePath(current) && QFileInfo(current).isFile();
             path = QFileDialog::getOpenFileName(this, title.display(),
                 useCurrent ? current : pickerDirectory(directoryKey, musicDirectory()),
-                tr("Audio files (*.wav *.rf64 *.bw64 *.flac *.aif *.aiff *.aifc)") + u";;"_s + tr("All files (*)"));
+                tr("Audio files (*.wav *.rf64 *.bw64 *.flac *.aif *.aiff *.aifc *.tak)") + u";;"_s + tr("All files (*)"));
         }
         if (!path.isEmpty()) {
             if (folder) {
@@ -97,7 +97,7 @@ QWidget* StudioWindow::batchPage()
     auto* toolbar = new QHBoxLayout;
     auto* addFiles = addFiles_ = action(uiText(QT_TR_NOOP("Add files…")), [this] {
         const auto paths = QFileDialog::getOpenFileNames(this, tr("Select audio files"), pickerDirectory(sourceFolderKey, musicDirectory()),
-            tr("Audio files (*.wav *.rf64 *.bw64 *.flac *.aif *.aiff *.aifc)"));
+            tr("Audio files (*.wav *.rf64 *.bw64 *.flac *.aif *.aiff *.aifc *.tak)"));
         if (!paths.isEmpty()) {
             rememberFileDirectory(sourceFolderKey, paths.front());
             addPaths(paths);

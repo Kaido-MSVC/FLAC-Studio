@@ -76,7 +76,8 @@ std::vector<Source> collectFolder(const QString& folder, bool recursive, const C
                 }
                 return;
             }
-            if (formatFromSuffix(QFileInfo(name).suffix())) {
+            const auto suffix = QFileInfo(name).suffix();
+            if (formatFromSuffix(suffix) || isTakSuffix(suffix)) {
                 result.push_back({dir.filePath(name), relative == u"." ? QString{} : relative});
             }
         });

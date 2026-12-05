@@ -1,5 +1,9 @@
 # FLAC Studio 驗收
 
+## v1.1.0 正式驗收
+
+正式 Windows x64 Portable 與英文 MSI 沿用通過驗收的 RC2 位元組。Release CTest 13/13、MSVC ASan 13/13、停用 TAK 11/11。Windows Server 2025 的八個 MSI 情境合計 338 PASS、0 FAIL、5 RISK、12 INFO。Windows 11 本機人工功能驗收 9/9 PASS。五項安裝限制與安全審查範圍見版本說明。 [v1.1.0 版本說明](docs/RELEASE-NOTES-1.1.0.md)
+
 ## v1.0.0 正式發布
 
 - GitHub 上的 [v1.0.0](https://github.com/Kaido-MSVC/FLAC-Studio/releases/tag/v1.0.0) 為 Latest 正式版，非 Pre-release，附件 10 個。

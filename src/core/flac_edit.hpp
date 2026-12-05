@@ -18,6 +18,7 @@ struct FlacMetadata {
     QStringList comments;
     QList<CoverImage> covers;
     QByteArray revision;
+    bool readOnly{};
 };
 
 enum class TagAction { set, append, remove, replaceValue };
@@ -54,6 +55,11 @@ struct FlacEditJob {
     std::optional<FlacEditResult> result;
 };
 
+FlacMetadata readAudioMetadata(const QString& path, const Control& control = {});
+FlacEditResult writeAudioEdit(const QString& source, const QString& output,
+                              const FlacEdit& edit, const Control& control = {});
+QList<FlacEditJob> editAudioBatch(const QStringList& files, const QString& folder,
+                                  const QList<TagChange>& tags, const Control& control = {});
 FlacMetadata readFlacMetadata(const QString& path, const Control& control = {});
 CoverImage importFlacCover(const QString& path, unsigned type, const QString& description);
 QImage previewFlacCover(const CoverImage& image);

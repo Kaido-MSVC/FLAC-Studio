@@ -35,15 +35,29 @@ QJsonObject toJson(const PcmReport& report)
     result.insert(u"pcm_md5"_s, QString::fromLatin1(report.pcmMd5.toHex()));
     result.insert(u"pcm_sha256"_s, QString::fromLatin1(report.pcmSha256.toHex()));
     result.insert(u"stream_verified"_s, true);
+    const auto addTakMd5 = [&](const QString& key, const std::optional<QByteArray>& md5) {
+        if (md5) {
+            result.insert(key, md5->isEmpty() ? QJsonValue() : QString::fromLatin1(md5->toHex()));
+            result.insert(key + u"_verified", !md5->isEmpty());
+        }
+    };
+    addTakMd5(u"source_tak_md5"_s, report.sourceTakMd5);
+    addTakMd5(u"comparison_tak_md5"_s, report.comparisonTakMd5);
     return result;
 }
 
 QJsonObject toJson(const Conversion& report)
 {
-    return {{u"output"_s, report.output}, {u"input_bytes"_s, report.inputBytes},
+    QJsonObject result{{u"output"_s, report.output}, {u"input_bytes"_s, report.inputBytes},
             {u"output_bytes"_s, report.outputBytes}, {u"encode_ms"_s, encodeMilliseconds(report)},
             {u"pcm_equal"_s, true}, {u"pcm"_s, toJson(report.pcm)},
             {u"warnings"_s, QJsonArray::fromStringList(legacyStrings(report.warnings))}};
+    if (report.verifiedTakMd5) {
+        const auto& md5 = *report.verifiedTakMd5;
+        result.insert(u"source_tak_md5"_s, md5.isEmpty() ? QJsonValue() : QString::fromLatin1(md5.toHex()));
+        result.insert(u"source_tak_md5_verified"_s, !md5.isEmpty());
+    }
+    return result;
 }
 
 QJsonObject toJson(const BatchResult& result)

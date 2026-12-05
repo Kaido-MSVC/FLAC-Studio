@@ -40,6 +40,16 @@ function ConvertTo-LicenseRtf([string]$Text) {
     $rtf.ToString()
 }
 
+$takDll = Join-Path $Payload 'tak_deco_lib.dll'
+$withTak = Test-Path -LiteralPath $takDll -PathType Leaf
+if ($withTak) {
+    $takLicense = Join-Path $Payload 'licenses/TAK-Decoder-2.3.3.txt'
+    if ((Get-FileHash -LiteralPath $takDll -Algorithm SHA256).Hash -ne
+        '8F0E97949187ADCCAC9A469C64A0534C6BB296D5D73AC19F6C6E2902585F2A1F' -or
+        !(Test-Path -LiteralPath $takLicense -PathType Leaf)) {
+        throw 'TAK 2.3.3 x64 DLL 或授權附件不符。'
+    }
+}
 $work = New-Item -ItemType Directory -Path (Join-Path ([IO.Path]::GetTempPath()) ('FLAC-Studio-Wix-' + [guid]::NewGuid()))
 try {
     $productCode = [guid]::NewGuid().ToString('B').ToUpperInvariant()
@@ -66,7 +76,12 @@ try {
     $base = Join-Path $work 'en-us.msi'
     $license = Join-Path $work 'en-us.rtf'
     $notice = Get-Content -Raw -LiteralPath (Join-Path $package 'license-notice.en-us.txt')
-    $licenseText = @($studioLicense.TrimEnd([char]13, [char]10), $notice.TrimEnd(), $wixNotice) -join ($newline * 2)
+    $terms = @($studioLicense.TrimEnd([char]13, [char]10), $notice.TrimEnd(), $wixNotice)
+    if ($withTak) {
+        $common += @('-d', 'StudioWithTak=1')
+        $terms += Get-Content -Raw -LiteralPath $takLicense
+    }
+    $licenseText = $terms -join ($newline * 2)
     [IO.File]::WriteAllText($license, (ConvertTo-LicenseRtf $licenseText), [Text.Encoding]::ASCII)
     & wix @common -culture en-us -loc (Join-Path $package 'FLACStudio.en-us.wxl') -d "StudioLicenseRtf=$license" -out $base
     if ($LASTEXITCODE) { throw 'WiX 無法建置英文安裝介面。' }
